@@ -90,6 +90,7 @@ export function Popup() {
           <div style={{ color: "#999" }}>No active tab URL available.</div>
         )}
       </section>
+      <button onClick={analyzeCurrentTab}>Analyze current page</button>
 
       {/* Nav between “pages” inside popup */}
       <nav
@@ -148,6 +149,19 @@ function TabButton(props: {
     </button>
   );
 }
+async function analyzeCurrentTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id) return;
+
+  console.log("👆 Popup sending TRIGGER_ANALYZE to tab", tab.id);
+
+  const res = await chrome.tabs.sendMessage(tab.id, {
+    type: "TRIGGER_ANALYZE",
+  });
+
+  console.log("✅ Popup got back:", res);
+}
+
 
 function OverviewPage({ url }: { url: string | null }) {
   return (

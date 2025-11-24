@@ -3,23 +3,29 @@
     "name": "Sentinel",
     "version": "0.0.1",
     "description": "Realtime misinformation analysis",
-    "action": {
-    "default_popup": "popup.html",
-    "default_title": "Open Sentinel"
-    },
+    
     "permissions": ["tabs", "activeTab"],
-    "host_permissions": ["<all_urls>"],
+    "host_permissions": ["<all_urls>",
+            "http://127.0.0.1:8000/*",
+          "http://localhost:8000/*"],
 
     "icons": {
         "192": "logo192.png",
         "512": "logo512.png"
       },
+    "background": {
+        "service_worker": "src/background/main.ts"
+      },
     "content_scripts": [
       {
         "matches": ["<all_urls>"],
-        "js": ["content.js"],
+        "js": ["src/content/main.tsx"],
         "run_at": "document_idle"
       }
-    ]
+    ],
+    "action": {
+      "default_popup": "popup.html",
+      "default_title": "Open Sentinel"
+      }
   }
   
