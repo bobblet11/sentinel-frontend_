@@ -1,24 +1,39 @@
 // src/popup/Popup.tsx
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 
 type Page = "analysis" | "related" | "settings";
 
 type AnalysisResponse = {
-    trustScore?: number;
-    keyClaims?: Array<{ id?: string; claim?: string } | string>;
-    biasAnalysis?: {
-      overallBias?: string;
-      biasScore?: number;
-      confidence?: number;
-    };
-    relatedArticles?: Array<{
-      id?: string;
-      title?: string;
-      source?: string;
-      url?: string;
-      excerpt?: string;
-    }>;
+  trustScore?: number;
+  keyClaims?: KeyClaim[];
+  biasAnalysis?: {
+    overallBias?: string;
+    biasScore?: number;
+    confidence?: number;
   };
+  relatedArticles?: Array<{
+    id?: string;
+    title?: string;
+    source?: string;
+    url?: string;
+    excerpt?: string;
+  }>;
+};
+
+
+type EvidenceItem = {
+  source?: string;
+  url?: string;
+  excerpt?: string;
+};
+
+type KeyClaim = {
+  id?: string;
+  claim: string;
+  verdict?: string;        // e.g. "mostly-true" / "mixed" / "false"
+  confidence?: number;     // e.g. 85 (or 0.85) — handled below
+  evidence?: EvidenceItem[];
+};
 export function Popup() {
   const [url, setUrl] = useState<string | null>(null);
   const [page, setPage] = useState<Page>("analysis");
@@ -243,8 +258,7 @@ function AnalysisPage({ url, analysis }: { url: string | null; analysis: Analysi
   const overallBias = analysis?.biasAnalysis?.overallBias ?? "N/A";
   const biasScore = analysis?.biasAnalysis?.biasScore;
 
-  const claims = analysis?.keyClaims ?? [];
-
+  
   return (
     <div>
       <SectionCard title="Overview">
@@ -262,7 +276,7 @@ function AnalysisPage({ url, analysis }: { url: string | null; analysis: Analysi
         </div>
       </SectionCard>
 
-      <SectionCard title="Key claims">
+      {/* <SectionCard title="Key claims">
         {claims.length === 0 ? (
           <div style={{ color: "#666" }}>No claims yet.</div>
         ) : (
@@ -278,6 +292,9 @@ function AnalysisPage({ url, analysis }: { url: string | null; analysis: Analysi
             })}
           </ul>
         )}
+      </SectionCard> */}
+      <SectionCard title="Key claims">
+        <KeyClaimsSection claims={analysis?.keyClaims ?? []} />
       </SectionCard>
 
       <SectionCard title="Political lean">
@@ -293,6 +310,196 @@ function AnalysisPage({ url, analysis }: { url: string | null; analysis: Analysi
       </SectionCard>
     </div>
   );
+}
+
+
+function KeyClaimsSection({ claims }: { claims: KeyClaim[] }) {
+  // open/close state per claim id
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
+
+  const normalized = useMemo(() => {
+    return claims.map((c, idx) => ({
+      ...c,
+      _key: c.id ?? `claim-${idx}`,
+    }));
+  }, [claims]);
+
+  function toggle(key: string) {
+    setOpenMap((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  if (!claims || claims.length === 0) {
+    return <div style={{ color: "#666", fontSize: 12 }}>No claims found.</div>;
+  }
+
+  return (
+    <div>
+      {normalized.map((c) => {
+        const isOpen = !!openMap[c._key];
+        const { label, bg, fg, icon } = verdictStyle(c.verdict);
+        const confPct = formatConfidence(c.confidence);
+
+        return (
+          <div
+            key={c._key}
+            style={{
+              border: "1px solid #eee",
+              borderRadius: 12,
+              padding: 12,
+              marginBottom: 10,
+              background: "#fff",
+            }}
+          >
+            {/* Header row */}
+            <button
+              onClick={() => toggle(c._key)}
+              style={{
+                width: "100%",
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                textAlign: "left",
+                cursor: "pointer",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                {/* Verdict icon */}
+                <div
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 999,
+                    display: "grid",
+                    placeItems: "center",
+                    background: bg,
+                    color: fg,
+                    fontSize: 14,
+                    flex: "0 0 auto",
+                    marginTop: 2,
+                  }}
+                  aria-hidden="true"
+                >
+                  {icon}
+                </div>
+
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  {/* Claim sentence */}
+                  <div style={{ fontWeight: 800, fontSize: 13, lineHeight: 1.25 }}>
+                    {c.claim}
+                  </div>
+
+                  {/* Verdict pill + confidence */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 8 }}>
+                    <span
+                      style={{
+                        background: bg,
+                        color: fg,
+                        padding: "4px 10px",
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        textTransform: "capitalize",
+                      }}
+                    >
+                      {label}
+                    </span>
+
+                    <span style={{ fontSize: 12, color: "#666", fontWeight: 600 }}>
+                      {confPct !== null ? `${confPct}% confidence` : "Confidence N/A"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Dropdown arrow */}
+                <div style={{ color: "#666", fontSize: 18, marginTop: 2 }}>
+                  {isOpen ? "▴" : "▾"}
+                </div>
+              </div>
+            </button>
+
+            {/* Expanded evidence */}
+            {isOpen && (
+              <div style={{ marginTop: 12, borderTop: "1px solid #eee", paddingTop: 10 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 8 }}>Evidence</div>
+
+                {(!c.evidence || c.evidence.length === 0) ? (
+                  <div style={{ fontSize: 12, color: "#666" }}>No evidence provided.</div>
+                ) : (
+                  <ul style={{ margin: 0, paddingLeft: 18 }}>
+                    {c.evidence.map((e, i) => (
+                      <li key={i} style={{ marginBottom: 10 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700 }}>
+                          {e.source ?? "Unknown source"}
+                        </div>
+
+                        {e.url && (
+                          <div style={{ fontSize: 12, wordBreak: "break-all", color: "#333" }}>
+                            {e.url}
+                          </div>
+                        )}
+
+                        {e.excerpt && (
+                          <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>
+                            {e.excerpt}
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Map verdict -> pill colors + icon */
+function verdictStyle(verdict?: string): { label: string; bg: string; fg: string; icon: string } {
+  const v = (verdict ?? "").toLowerCase().replaceAll("_", "-");
+
+  // normalize common backend values
+  const key =
+    v.includes("mostly") && v.includes("true") ? "mostly-true" :
+    v === "true" ? "true" :
+    v.includes("mixed") ? "mixed" :
+    v.includes("false") ? "false" :
+    v.includes("unverified") ? "unverified" :
+    v.includes("misleading") ? "misleading" :
+    "unknown";
+
+  switch (key) {
+    case "true":
+      return { label: "True", bg: "#e8f7ee", fg: "#1f7a3a", icon: "✓" };
+    case "mostly-true":
+      return { label: "Mostly True", bg: "#e8f7ee", fg: "#1f7a3a", icon: "✓" };
+    case "mixed":
+      return { label: "Mixed", bg: "#fff6d6", fg: "#8a6a00", icon: "!" };
+    case "misleading":
+      return { label: "Misleading", bg: "#ffe7d6", fg: "#9a4b00", icon: "!" };
+    case "false":
+      return { label: "False", bg: "#fde7ea", fg: "#9b1c2f", icon: "✕" };
+    case "unverified":
+      return { label: "Unverified", bg: "#eef1f5", fg: "#425466", icon: "?" };
+    default:
+      return { label: verdict ? verdict : "Unknown", bg: "#eef1f5", fg: "#425466", icon: "?" };
+  }
+}
+
+/** Accepts 0–1 or 0–100; returns percent int or null */
+function formatConfidence(conf?: number): number | null {
+  if (conf === null || conf === undefined) return null;
+  if (Number.isNaN(conf)) return null;
+
+  // if backend sends 0.85
+  if (conf > 0 && conf <= 1) return Math.round(conf * 100);
+
+  // if backend sends 85
+  if (conf >= 0 && conf <= 100) return Math.round(conf);
+
+  return null;
 }
 
 // function AnalysisPage({ url }: { url: string | null }) {
