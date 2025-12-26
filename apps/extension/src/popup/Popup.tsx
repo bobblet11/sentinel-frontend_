@@ -4,6 +4,10 @@ import { useEffect, useState, useMemo } from "react";
 type Page = "analysis" | "related" | "settings";
 
 type AnalysisResponse = {
+  article?: {
+    title?: string;
+    source?: string;
+  };
   trustScore?: number;
   keyClaims?: KeyClaim[];
   biasAnalysis?: {
@@ -258,11 +262,12 @@ function AnalysisPage({ url, analysis }: { url: string | null; analysis: Analysi
   const trustScore = analysis?.trustScore ?? 0;
   // const overallBias = analysis?.biasAnalysis?.overallBias ?? "N/A";
   const biasScore = analysis?.biasAnalysis?.biasScore;
-
+  const articleTitle = analysis?.article?.title ?? "Untitled article";
   
   return (
     <div>
       <SectionCard title="Overview">
+        <div style={{ fontWeight: 600, marginBottom: 6 }}>{articleTitle}</div>
         <div style={{ color: "#666", wordBreak: "break-all" }}>{url ?? "No URL detected"}</div>
         <div style={{ marginTop: 6 }}>
           Status:{" "}
