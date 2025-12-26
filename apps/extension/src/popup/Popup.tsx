@@ -13,12 +13,13 @@
 // src/popup/Popup.tsx
 import { useEffect, useState } from "react";
 
-type Page = "overview" | "claims" | "settings";
+type Page = "analysis" | "related" | "settings";
 
 export function Popup() {
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState<Page>("overview");
+  const [page, setPage] = useState<Page>("analysis");
+  
 
   useEffect(() => {
     async function fetchCurrentTabUrl() {
@@ -64,7 +65,7 @@ export function Popup() {
       </header>
 
       {/* Current URL section */}
-      <section
+      {/* <section
         style={{
           marginBottom: 12,
           padding: 8,
@@ -89,8 +90,12 @@ export function Popup() {
         {!loading && !url && (
           <div style={{ color: "#999" }}>No active tab URL available.</div>
         )}
-      </section>
-      <button onClick={analyzeCurrentTab}>Analyze current page</button>
+      </section> */}
+      <button onClick={analyzeCurrentTab}
+       style={{
+        margin: 8
+       }
+       }>Analyze current page</button>
 
       {/* Nav between “pages” inside popup */}
       <nav
@@ -100,8 +105,8 @@ export function Popup() {
           marginBottom: 12,
         }}
       >
-        <TabButton label="Overview" active={page === "overview"} onClick={() => setPage("overview")} />
-        <TabButton label="Claims" active={page === "claims"} onClick={() => setPage("claims")} />
+        <TabButton label="Analysis" active={page === "analysis"} onClick={() => setPage("analysis")} />
+        <TabButton label="Related" active={page === "related"} onClick={() => setPage("related")} />
         <TabButton label="Settings" active={page === "settings"} onClick={() => setPage("settings")} />
       </nav>
 
@@ -116,8 +121,8 @@ export function Popup() {
           overflowY: "auto",
         }}
       >
-        {page === "overview" && <OverviewPage url={url} />}
-        {page === "claims" && <ClaimsPage url={url} />}
+        {page === "analysis" && <AnalysisPage url={url} />}
+        {page === "related" && <RelatedPage url={url} />}
         {page === "settings" && <SettingsPage />}
       </main>
     </div>
@@ -149,6 +154,25 @@ function TabButton(props: {
     </button>
   );
 }
+function SectionCard(props: { title: string; children: React.ReactNode }) {
+  return (
+    <section
+      style={{
+        border: "1px solid #eee",
+        borderRadius: 10,
+        padding: 10,
+        marginBottom: 10,
+        background: "#fff",
+      }}
+    >
+      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+        {props.title}
+      </div>
+      <div style={{ fontSize: 12, color: "#333" }}>{props.children}</div>
+    </section>
+  );
+}
+
 async function analyzeCurrentTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) return;
@@ -163,29 +187,94 @@ async function analyzeCurrentTab() {
 }
 
 
-function OverviewPage({ url }: { url: string | null }) {
+// function AnalysisPage({ url }: { url: string | null }) {
+//   return (
+//     <div>
+//       <h2 style={{ fontSize: 14, marginTop: 0 }}>Analysis</h2>
+//       <p style={{ marginTop: 0 }}>
+//         This is where you’ll show the high-level analysis of the current article.
+//       </p>
+//       <ul style={{ paddingLeft: 18 }}>
+//         <li>Trust score</li>
+//         <li>Outlet & author</li>
+//         <li>Quick bias indicator</li>
+//       </ul>
+//       <p style={{ fontSize: 11, color: "#999" }}>
+//         Current URL: {url ? url.slice(0, 60) + (url.length > 60 ? "..." : "") : "N/A"}
+//       </p>
+//     </div>
+  
+
+//   );
+// }
+function AnalysisPage({ url }: { url: string | null }) {
+  // Later: replace these with real backend results
+  const mockTrustScore = 72;
+  const mockLean = "Center-left";
+  const mockBias = "Low–Medium";
+
+  const mockClaims = [
+    "Claim 1: ...",
+    "Claim 2: ...",
+    "Claim 3: ...",
+  ];
+
   return (
     <div>
-      <h2 style={{ fontSize: 14, marginTop: 0 }}>Overview</h2>
-      <p style={{ marginTop: 0 }}>
-        This is where you’ll show the high-level analysis of the current article.
-      </p>
-      <ul style={{ paddingLeft: 18 }}>
-        <li>Trust score</li>
-        <li>Outlet & author</li>
-        <li>Quick bias indicator</li>
-      </ul>
-      <p style={{ fontSize: 11, color: "#999" }}>
-        Current URL: {url ? url.slice(0, 60) + (url.length > 60 ? "..." : "") : "N/A"}
-      </p>
+      <SectionCard title="Overview">
+        <div style={{ color: "#666", wordBreak: "break-all" }}>
+          {url ?? "No URL detected"}
+        </div>
+        <div style={{ marginTop: 6 }}>
+          Status: <span style={{ color: "#666" }}>Ready to analyze</span>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Trust score">
+        <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+          <div style={{ fontSize: 22, fontWeight: 800 }}>{mockTrustScore}</div>
+          <div style={{ color: "#666" }}>/ 100</div>
+        </div>
+        <div style={{ marginTop: 6, color: "#666" }}>
+          Based on sourcing, consistency, and cross-outlet support.
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Key claims">
+        <ul style={{ margin: 0, paddingLeft: 18 }}>
+          {mockClaims.map((c) => (
+            <li key={c} style={{ marginBottom: 6 }}>
+              {c}
+            </li>
+          ))}
+        </ul>
+      </SectionCard>
+
+      <SectionCard title="Political lean">
+        <div>
+          <span style={{ fontWeight: 700 }}>{mockLean}</span>
+        </div>
+        <div style={{ marginTop: 6, color: "#666" }}>
+          Explanation: detected framing + topic selection signals.
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Bias indicator">
+        <div>
+          <span style={{ fontWeight: 700 }}>{mockBias}</span>
+        </div>
+        <div style={{ marginTop: 6, color: "#666" }}>
+          Notes: loaded language, missing counterpoints, certainty cues.
+        </div>
+      </SectionCard>
     </div>
   );
 }
 
-function ClaimsPage({ url }: { url: string | null }) {
+function RelatedPage({ url }: { url: string | null }) {
   return (
     <div>
-      <h2 style={{ fontSize: 14, marginTop: 0 }}>Claims</h2>
+      <h2 style={{ fontSize: 14, marginTop: 0 }}>Related Articles</h2>
       <p style={{ marginTop: 0 }}>
         Here you’ll list key claims extracted from:
       </p>
