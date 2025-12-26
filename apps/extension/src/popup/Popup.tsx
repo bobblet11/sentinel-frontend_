@@ -29,7 +29,9 @@ type AnalysisResponse = {
     source?: string;
     url?: string;
     excerpt?: string;
-  }>;
+    publishedAt?: string; // ISO string
+    bias?: string;        // "left" | "center" | "right" | "center-left" | "center-right"
+  }>; 
 };
 
 
@@ -123,7 +125,7 @@ export function Popup() {
     //     fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
     //   }}
     // >
-    <div style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
+    <div style={{ height: "100vh", display: "flex", flexDirection: "column", fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, sans-serif"}}>
       {/* Header */}
       <header
         style={{
@@ -961,48 +963,156 @@ function capitalize(s: string) {
 //   );
 // }
 
-function RelatedPage({ url, analysis }: { url: string | null; analysis: AnalysisResponse | null }) {
+function RelatedPage({ analysis }: { url: string | null; analysis: AnalysisResponse | null }) {
   const related = analysis?.relatedArticles ?? [];
 
   return (
-    <div>
-      <h2 style={{ fontSize: 14, marginTop: 0 }}>Related Articles</h2>
-
-      <code
-        style={{
-          display: "block",
-          fontSize: 11,
-          background: "#f4f4f4",
-          padding: 6,
-          borderRadius: 4,
-          wordBreak: "break-all",
-          marginBottom: 10,
-        }}
-      >
-        {url ?? "No URL yet"}
-      </code>
+    <div style={{ padding: 12 }}>
+      <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 6 }}>
+        Related Coverage
+      </div>
+      <div style={{ fontSize: 13, color: "#666", marginBottom: 14 }}>
+        See how different news outlets are covering this topic
+      </div>
 
       {related.length === 0 ? (
-        <div style={{ fontSize: 12, color: "#666" }}>No related articles yet. Run analysis first.</div>
+        <div style={{ fontSize: 12, color: "#666" }}>
+          No related articles yet. Run analysis first.
+        </div>
       ) : (
-        <ul style={{ paddingLeft: 18, margin: 0 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {related.map((a, idx) => (
-            <li key={a.id ?? idx} style={{ marginBottom: 10 }}>
-              <div style={{ fontWeight: 700 }}>{a.title ?? "Untitled"}</div>
-              <div style={{ fontSize: 12, color: "#666" }}>{a.source ?? ""}</div>
-              {a.url && (
-                <div style={{ fontSize: 12, wordBreak: "break-all" }}>
-                  {a.url}
-                </div>
-              )}
-              {a.excerpt && <div style={{ fontSize: 12, color: "#666" }}>{a.excerpt}</div>}
-            </li>
+            <RelatedArticleCard key={a.id ?? idx} article={a} />
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );
 }
+
+function RelatedArticleCard(props: { article: NonNullable<AnalysisResponse["relatedArticles"]>[number] }) {
+  const a = props.article;
+  const pill = leanPill(a.bias);
+  const timeAgo = formatTimeAgo(a.publishedAt);
+
+  return (
+    <div
+      style={{
+        border: "1px solid #eee",
+        borderRadius: 16,
+        padding: 16,
+        background: "#fff",
+      }}
+    >
+      {/* Title row + external link icon */}
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+        <div style={{ fontSize: 18, fontWeight: 900, lineHeight: 1.2 }}>
+          {a.title ?? "Untitled"}
+        </div>
+
+        {a.url ? (
+          <a
+            href={a.url}
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              textDecoration: "none",
+              color: "#8a8f98",
+              fontSize: 18,
+              padding: 6,
+              borderRadius: 10,
+            }}
+            title="Open article"
+          >
+            ↗
+          </a>
+        ) : (
+          <span style={{ color: "#ccc", fontSize: 18, padding: 6 }}>↗</span>
+        )}
+      </div>
+
+      {/* Excerpt */}
+      {a.excerpt && (
+        <div style={{ marginTop: 12, fontSize: 15, color: "#616975", lineHeight: 1.45 }}>
+          {trimExcerpt(a.excerpt, 180)}
+        </div>
+      )}
+
+      {/* Footer row */}
+      <div
+        style={{
+          marginTop: 16,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 10,
+        }}
+      >
+        <div style={{ fontSize: 14, color: "#7b828c", fontWeight: 600 }}>
+          {(a.source ?? "Unknown outlet")}{timeAgo ? `  •  ${timeAgo}` : ""}
+        </div>
+
+        <span
+          style={{
+            padding: "6px 12px",
+            borderRadius: 999,
+            fontWeight: 900,
+            fontSize: 13,
+            ...pill,
+          }}
+        >
+          {pill.label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function leanPill(bias?: string): { label: string; background: string; color: string } {
+  const b = (bias ?? "").toLowerCase().replaceAll("_", "-").trim();
+
+  // Match screenshot: Left=blue, Center=gray, Right=red
+  if (b.includes("left")) {
+    // center-left also counts as left-ish
+    return { label: "Left", background: "#2d5bff", color: "#fff" };
+  }
+  if (b.includes("right")) {
+    // center-right also counts as right-ish
+    return { label: "Right", background: "#d11b1b", color: "#fff" };
+  }
+  if (b.includes("center")) {
+    return { label: "Center", background: "#9aa3ad", color: "#fff" };
+  }
+
+  return { label: "N/A", background: "#eef1f5", color: "#425466" };
+}
+
+function trimExcerpt(text: string, maxLen: number) {
+  const t = (text ?? "").trim();
+  if (!t) return "";
+  if (t.length <= maxLen) return t;
+  return t.slice(0, maxLen).trimEnd() + "…";
+}
+
+/** expects ISO string; returns "18d ago", "3h ago" etc */
+function formatTimeAgo(iso?: string): string | null {
+  if (!iso) return null;
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return null;
+
+  const diffMs = Date.now() - dt.getTime();
+  const diffSec = Math.max(0, Math.floor(diffMs / 1000));
+
+  const min = Math.floor(diffSec / 60);
+  const hr = Math.floor(min / 60);
+  const day = Math.floor(hr / 24);
+
+  if (day >= 1) return `${day}d ago`;
+  if (hr >= 1) return `${hr}h ago`;
+  if (min >= 1) return `${min}m ago`;
+  return `just now`;
+}
+
 function SettingsPage() {
   return (
     <div>
