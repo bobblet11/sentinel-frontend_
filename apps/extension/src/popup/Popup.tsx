@@ -7,9 +7,10 @@ type AnalysisResponse = {
   trustScore?: number;
   keyClaims?: KeyClaim[];
   biasAnalysis?: {
-    overallBias?: string;
-    biasScore?: number;
-    confidence?: number;
+    overallBias?: string;   // e.g. "center-left"
+    biasScore?: number;     // optional
+    confidence?: number;    // e.g. 78 (or 0.78)
+    sentiment?: string;     // e.g. "positive"
   };
   relatedArticles?: Array<{
     id?: string;
@@ -255,7 +256,7 @@ function SectionCard(props: { title: string; children: React.ReactNode }) {
 
 function AnalysisPage({ url, analysis }: { url: string | null; analysis: AnalysisResponse | null }) {
   const trustScore = analysis?.trustScore ?? 0;
-  const overallBias = analysis?.biasAnalysis?.overallBias ?? "N/A";
+  // const overallBias = analysis?.biasAnalysis?.overallBias ?? "N/A";
   const biasScore = analysis?.biasAnalysis?.biasScore;
 
   
@@ -297,11 +298,19 @@ function AnalysisPage({ url, analysis }: { url: string | null; analysis: Analysi
         <KeyClaimsSection claims={analysis?.keyClaims ?? []} />
       </SectionCard>
 
-      <SectionCard title="Political lean">
+      {/* <SectionCard title="Political lean">
         <div>
           <span style={{ fontWeight: 700 }}>{overallBias}</span>
         </div>
+      </SectionCard> */}
+      <SectionCard title="Political lean">
+        <PoliticalLeanSection
+          overallBias={analysis?.biasAnalysis?.overallBias}
+          confidence={analysis?.biasAnalysis?.confidence}
+          sentiment={analysis?.biasAnalysis?.sentiment}
+        />
       </SectionCard>
+
 
       <SectionCard title="Bias indicator">
         <div>
@@ -500,6 +509,201 @@ function formatConfidence(conf?: number): number | null {
   if (conf >= 0 && conf <= 100) return Math.round(conf);
 
   return null;
+}
+
+function PoliticalLeanSection(props: {
+  overallBias?: string;
+  confidence?: number;
+  sentiment?: string;
+}) {
+  const biasKey = normalizeLean(props.overallBias);
+  const label = leanLabel(biasKey);
+  const markerPct = leanPositionPct(biasKey); // 0..100
+  const confPct = normalizePercent(props.confidence);
+  const sentiment = (props.sentiment ?? "N/A").toLowerCase();
+
+  const sentimentStyle = sentimentPillStyle(sentiment);
+
+  return (
+    <div>
+      {/* Bar + marker */}
+      <div style={{ position: "relative", paddingTop: 26, marginBottom: 14 }}>
+        {/* Floating label */}
+        <div
+          style={{
+            position: "absolute",
+            left: `calc(${markerPct}% - 52px)`,
+            top: 0,
+            background: "#6aa6ff",
+            color: "white",
+            fontWeight: 800,
+            fontSize: 14,
+            padding: "6px 12px",
+            borderRadius: 999,
+            whiteSpace: "nowrap",
+            boxShadow: "0 1px 0 rgba(0,0,0,0.06)",
+          }}
+        >
+          {label}
+        </div>
+
+        {/* Segmented bar */}
+        <div
+          style={{
+            height: 42,
+            borderRadius: 999,
+            overflow: "hidden",
+            display: "flex",
+            border: "1px solid #eee",
+            background: "#fff",
+          }}
+        >
+          <div style={{ flex: 1, background: "#2d5bff" }} />  {/* left */}
+          <div style={{ flex: 1, background: "#6aa6ff" }} />  {/* center-left */}
+          <div style={{ flex: 1, background: "#9aa3ad" }} />  {/* center */}
+          <div style={{ flex: 1, background: "#f06d6d" }} />  {/* center-right */}
+          <div style={{ flex: 1, background: "#d11b1b" }} />  {/* right */}
+        </div>
+
+        {/* Marker */}
+        <div
+          style={{
+            position: "absolute",
+            left: `calc(${markerPct}% - 3px)`,
+            top: 30,
+            width: 6,
+            height: 32,
+            background: "#ffffff",
+            borderRadius: 6,
+            boxShadow: "0 0 0 2px rgba(0,0,0,0.08)",
+          }}
+        />
+      </div>
+
+      {/* Axis labels */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          fontSize: 12,
+          color: "#666",
+          fontWeight: 700,
+          marginBottom: 14,
+          padding: "0 2px",
+        }}
+      >
+        <span>Left</span>
+        <span>Center</span>
+        <span>Right</span>
+      </div>
+
+      {/* Confidence row */}
+      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+        <div style={{ fontWeight: 800, color: "#333" }}>Confidence</div>
+        <div style={{ fontWeight: 900, color: "#333" }}>{confPct !== null ? `${confPct}%` : "N/A"}</div>
+      </div>
+
+      <div
+        style={{
+          height: 10,
+          borderRadius: 999,
+          background: "#d5d6da",
+          overflow: "hidden",
+          marginBottom: 14,
+        }}
+      >
+        <div
+          style={{
+            height: "100%",
+            width: confPct !== null ? `${confPct}%` : "0%",
+            background: "#0b0b17",
+          }}
+        />
+      </div>
+
+      {/* Sentiment row */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ fontWeight: 800, color: "#333" }}>Sentiment</div>
+        <span
+          style={{
+            padding: "6px 12px",
+            borderRadius: 999,
+            fontWeight: 800,
+            fontSize: 12,
+            ...sentimentStyle,
+          }}
+        >
+          {props.sentiment ? capitalize(props.sentiment) : "N/A"}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** ---- helpers ---- */
+
+type LeanKey = "left" | "center-left" | "center" | "center-right" | "right" | "unknown";
+
+function normalizeLean(v?: string): LeanKey {
+  const s = (v ?? "").toLowerCase().trim().replaceAll("_", "-");
+
+  if (!s) return "unknown";
+  if (s === "left") return "left";
+  if (s === "right") return "right";
+  if (s === "center") return "center";
+  if (s === "centre") return "center";
+  if (s === "center-left" || s === "centre-left") return "center-left";
+  if (s === "center-right" || s === "centre-right") return "center-right";
+
+  // tolerate variants
+  if (s.includes("left") && s.includes("center")) return "center-left";
+  if (s.includes("right") && s.includes("center")) return "center-right";
+
+  return "unknown";
+}
+
+function leanLabel(k: LeanKey) {
+  switch (k) {
+    case "left": return "Left";
+    case "center-left": return "Center-Left";
+    case "center": return "Center";
+    case "center-right": return "Center-Right";
+    case "right": return "Right";
+    default: return "N/A";
+  }
+}
+
+// place marker across the bar
+function leanPositionPct(k: LeanKey): number {
+  switch (k) {
+    case "left": return 10;
+    case "center-left": return 35;
+    case "center": return 50;
+    case "center-right": return 65;
+    case "right": return 90;
+    default: return 50;
+  }
+}
+
+// accepts 0..1 or 0..100
+function normalizePercent(x?: number): number | null {
+  if (x === undefined || x === null || Number.isNaN(x)) return null;
+  if (x > 0 && x <= 1) return Math.round(x * 100);
+  if (x >= 0 && x <= 100) return Math.round(x);
+  return null;
+}
+
+function sentimentPillStyle(sentiment: string): React.CSSProperties {
+  const s = sentiment.toLowerCase();
+  if (s.includes("positive")) return { background: "#e8f7ee", color: "#1f7a3a" };
+  if (s.includes("negative")) return { background: "#fde7ea", color: "#9b1c2f" };
+  if (s.includes("neutral")) return { background: "#eef1f5", color: "#425466" };
+  return { background: "#eef1f5", color: "#425466" };
+}
+
+function capitalize(s: string) {
+  if (!s) return s;
+  return s[0].toUpperCase() + s.slice(1);
 }
 
 // function AnalysisPage({ url }: { url: string | null }) {
