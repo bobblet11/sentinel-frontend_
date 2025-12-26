@@ -11,11 +11,18 @@ type AnalysisResponse = {
   trustScore?: number;
   keyClaims?: KeyClaim[];
   biasAnalysis?: {
-    overallBias?: string;   // e.g. "center-left"
-    biasScore?: number;     // optional
-    confidence?: number;    // e.g. 78 (or 0.78)
-    sentiment?: string;     // e.g. "positive"
+    overallBias?: string;
+    biasScore?: number;
+    confidence?: number;
+    sentiment?: string;
+
+    indicators?: {
+      language?: string;
+      sources?: string;
+      framing?: string;
+    };
   };
+
   relatedArticles?: Array<{
     id?: string;
     title?: string;
@@ -261,7 +268,7 @@ function SectionCard(props: { title: string; children: React.ReactNode }) {
 function AnalysisPage({ url, analysis }: { url: string | null; analysis: AnalysisResponse | null }) {
   const trustScore = analysis?.trustScore ?? 0;
   // const overallBias = analysis?.biasAnalysis?.overallBias ?? "N/A";
-  const biasScore = analysis?.biasAnalysis?.biasScore;
+  // const biasScore = analysis?.biasAnalysis?.biasScore;
   const articleTitle = analysis?.article?.title ?? "Untitled article";
   
   return (
@@ -317,13 +324,146 @@ function AnalysisPage({ url, analysis }: { url: string | null; analysis: Analysi
       </SectionCard>
 
 
-      <SectionCard title="Bias indicator">
+      {/* <SectionCard title="Bias indicator">
         <div>
           <span style={{ fontWeight: 700 }}>{biasScore ?? "N/A"}</span>
         </div>
+      </SectionCard> */}
+      <SectionCard title="Bias indicator">
+        <BiasIndicatorsSection indicators={analysis?.biasAnalysis?.indicators} />
       </SectionCard>
+
     </div>
   );
+}
+
+type BiasIndicatorItem = {
+  key: string;        // "language" | "sources" | ...
+  title: string;      // "Language"
+  summary?: string;   // short optional
+  details?: string;   // long text shown when expanded
+};
+
+function BiasIndicatorsSection(props: {
+  indicators?: Record<string, string | undefined>;
+}) {
+  const items: BiasIndicatorItem[] = useMemo(() => {
+    const ind = props.indicators ?? {};
+
+    // Order + display labels you want
+    const order: Array<{ k: string; title: string }> = [
+      { k: "language", title: "Language" },
+      { k: "sources", title: "Sources" },
+      { k: "framing", title: "Framing" },
+    ];
+
+    return order
+      .map(({ k, title }) => ({
+        key: k,
+        title,
+        details: ind[k],
+      }))
+      .filter((x) => (x.details ?? "").trim().length > 0);
+  }, [props.indicators]);
+
+  const [openMap, setOpenMap] = useState<Record<string, boolean>>({});
+
+  function toggle(key: string) {
+    setOpenMap((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
+
+  if (!items.length) {
+    return <div style={{ color: "#666", fontSize: 12 }}>No bias indicators available.</div>;
+  }
+
+  return (
+    <div>
+      {items.map((it) => {
+        const isOpen = !!openMap[it.key];
+        return (
+          <div
+            key={it.key}
+            style={{
+              border: "1px solid #eee",
+              borderRadius: 12,
+              padding: 12,
+              marginBottom: 10,
+              background: "#fff",
+            }}
+          >
+            <button
+              onClick={() => toggle(it.key)}
+              style={{
+                width: "100%",
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                textAlign: "left",
+                cursor: "pointer",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                {/* small icon bubble */}
+                <div
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 999,
+                    display: "grid",
+                    placeItems: "center",
+                    background: "#eef1f5",
+                    color: "#425466",
+                    fontSize: 14,
+                    flex: "0 0 auto",
+                    marginTop: 2,
+                    fontWeight: 800,
+                  }}
+                  aria-hidden="true"
+                >
+                  !
+                </div>
+
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 800, fontSize: 13, lineHeight: 1.25 }}>
+                    {it.title}
+                  </div>
+
+                  {/* optional summary line (first sentence) */}
+                  <div style={{ marginTop: 6, fontSize: 12, color: "#666" }}>
+                    {firstSentence(it.details ?? "")}
+                  </div>
+                </div>
+
+                <div style={{ color: "#666", fontSize: 18, marginTop: 2 }}>
+                  {isOpen ? "▴" : "▾"}
+                </div>
+              </div>
+            </button>
+
+            {isOpen && (
+              <div style={{ marginTop: 12, borderTop: "1px solid #eee", paddingTop: 10 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, marginBottom: 6 }}>
+                  Detailed analysis
+                </div>
+                <div style={{ fontSize: 12, color: "#333", lineHeight: 1.35 }}>
+                  {it.details}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function firstSentence(text: string): string {
+  const t = (text ?? "").trim();
+  if (!t) return "No summary available.";
+  const idx = t.indexOf(".");
+  if (idx === -1) return t.length > 120 ? t.slice(0, 120) + "…" : t;
+  const sent = t.slice(0, idx + 1);
+  return sent.length > 140 ? sent.slice(0, 140) + "…" : sent;
 }
 
 
