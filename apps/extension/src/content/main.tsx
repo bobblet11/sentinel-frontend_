@@ -46,9 +46,12 @@ async function sendToBackendViaBackground() {
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "TRIGGER_ANALYZE") {
     console.log("🔥 TRIGGER_ANALYZE received in content script");
-    sendToBackendViaBackground().then(sendResponse);
-    return true;
+    sendToBackendViaBackground()
+      .then((res) => sendResponse(res))
+      .catch((e) => sendResponse({ ok: false, error: String(e) }));
+
+    return true; // ✅ IMPORTANT
   }
-});
+})
 
 injectWidget();

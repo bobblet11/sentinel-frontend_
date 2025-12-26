@@ -1,26 +1,33 @@
-
-
-// export function Popup() {
-//   return (
-//     <div style={{ padding: 16, width: 320 }}>
-//       <h1>Sentinel</h1>
-//       <p>Analyse this article and see trust score, bias, and related coverage.</p>
-//       <button>Analyse current page</button>
-//     </div>
-//   );
-// }
-
 // src/popup/Popup.tsx
 import { useEffect, useState } from "react";
 
 type Page = "analysis" | "related" | "settings";
 
+type AnalysisResponse = {
+    trustScore?: number;
+    keyClaims?: Array<{ id?: string; claim?: string } | string>;
+    biasAnalysis?: {
+      overallBias?: string;
+      biasScore?: number;
+      confidence?: number;
+    };
+    relatedArticles?: Array<{
+      id?: string;
+      title?: string;
+      source?: string;
+      url?: string;
+      excerpt?: string;
+    }>;
+  };
 export function Popup() {
   const [url, setUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState<Page>("analysis");
-  
+  const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
+
+  
   useEffect(() => {
     async function fetchCurrentTabUrl() {
       try {
@@ -34,12 +41,39 @@ export function Popup() {
         console.error("Failed to get current tab:", err);
         setUrl(null);
       } finally {
-        setLoading(false);
+        // setLoading(false);
       }
     }
 
     fetchCurrentTabUrl();
   }, []);
+   async function analyzeCurrentTab() {
+    setError(null);
+    setIsAnalyzing(true);
+
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.id) throw new Error("No active tab found.");
+
+      // This sends message to content script; content script should forward to background which POSTs to FastAPI
+      const res = await chrome.tabs.sendMessage(tab.id, { type: "TRIGGER_ANALYZE" });
+
+      console.log("✅ Popup got back:", res);
+
+      if (!res?.ok) {
+        throw new Error(res?.error ?? "Analyze failed (no ok response).");
+      }
+
+      // Your content/background should return { ok: true, data: ... }
+      setAnalysis(res.data ?? null);
+      setPage("analysis");
+    } catch (e: any) {
+      console.error(e);
+      setError(e?.message ?? "Unknown error");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
 
   return (
     <div
@@ -90,12 +124,27 @@ export function Popup() {
         {!loading && !url && (
           <div style={{ color: "#999" }}>No active tab URL available.</div>
         )}
-      </section> */}
-      <button onClick={analyzeCurrentTab}
+   
+   </section> */}
+      <button
+        onClick={analyzeCurrentTab}
+        disabled={isAnalyzing}
+        style={{ margin: 8, cursor: isAnalyzing ? "not-allowed" : "pointer" }}
+      >
+        {isAnalyzing ? "Analyzing..." : "Analyze current page"}
+      </button>
+      {error && (
+        <div style={{ margin: "0 8px 12px", fontSize: 12, color: "#b00020" }}>
+          {error}
+        </div>
+      )}
+
+      {/* <button onClick={analyzeCurrentTab}
        style={{
         margin: 8
        }
-       }>Analyze current page</button>
+       
+       }>Analyze current page</button> */}
 
       {/* Nav between “pages” inside popup */}
       <nav
@@ -121,8 +170,8 @@ export function Popup() {
           overflowY: "auto",
         }}
       >
-        {page === "analysis" && <AnalysisPage url={url} />}
-        {page === "related" && <RelatedPage url={url} />}
+        {page === "analysis" && <AnalysisPage url={url} analysis={analysis} />}
+        {page === "related" && <RelatedPage url={url} analysis={analysis} />}
         {page === "settings" && <SettingsPage />}
       </main>
     </div>
@@ -173,111 +222,182 @@ function SectionCard(props: { title: string; children: React.ReactNode }) {
   );
 }
 
-async function analyzeCurrentTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id) return;
 
-  console.log("👆 Popup sending TRIGGER_ANALYZE to tab", tab.id);
+  // async function analyzeCurrentTab() {
+    
+  //   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  //   if (!tab?.id) return;
 
-  const res = await chrome.tabs.sendMessage(tab.id, {
-    type: "TRIGGER_ANALYZE",
-  });
+  //   console.log("👆 Popup sending TRIGGER_ANALYZE to tab", tab.id);
 
-  console.log("✅ Popup got back:", res);
-}
+  //   const res = await chrome.tabs.sendMessage(tab.id, {
+  //     type: "TRIGGER_ANALYZE",
+  //   });
+  //   if (res?.ok) setAnalysis(res.data);
 
+  //   console.log("✅ Popup got back:", res);
+  // }
 
-// function AnalysisPage({ url }: { url: string | null }) {
-//   return (
-//     <div>
-//       <h2 style={{ fontSize: 14, marginTop: 0 }}>Analysis</h2>
-//       <p style={{ marginTop: 0 }}>
-//         This is where you’ll show the high-level analysis of the current article.
-//       </p>
-//       <ul style={{ paddingLeft: 18 }}>
-//         <li>Trust score</li>
-//         <li>Outlet & author</li>
-//         <li>Quick bias indicator</li>
-//       </ul>
-//       <p style={{ fontSize: 11, color: "#999" }}>
-//         Current URL: {url ? url.slice(0, 60) + (url.length > 60 ? "..." : "") : "N/A"}
-//       </p>
-//     </div>
-  
+function AnalysisPage({ url, analysis }: { url: string | null; analysis: AnalysisResponse | null }) {
+  const trustScore = analysis?.trustScore ?? 0;
+  const overallBias = analysis?.biasAnalysis?.overallBias ?? "N/A";
+  const biasScore = analysis?.biasAnalysis?.biasScore;
 
-//   );
-// }
-function AnalysisPage({ url }: { url: string | null }) {
-  // Later: replace these with real backend results
-  const mockTrustScore = 72;
-  const mockLean = "Center-left";
-  const mockBias = "Low–Medium";
-
-  const mockClaims = [
-    "Claim 1: ...",
-    "Claim 2: ...",
-    "Claim 3: ...",
-  ];
+  const claims = analysis?.keyClaims ?? [];
 
   return (
     <div>
       <SectionCard title="Overview">
-        <div style={{ color: "#666", wordBreak: "break-all" }}>
-          {url ?? "No URL detected"}
-        </div>
+        <div style={{ color: "#666", wordBreak: "break-all" }}>{url ?? "No URL detected"}</div>
         <div style={{ marginTop: 6 }}>
-          Status: <span style={{ color: "#666" }}>Ready to analyze</span>
+          Status:{" "}
+          <span style={{ color: "#666" }}>{analysis ? "Analyzed" : "Not analyzed yet (click button)"}</span>
         </div>
       </SectionCard>
 
       <SectionCard title="Trust score">
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-          <div style={{ fontSize: 22, fontWeight: 800 }}>{mockTrustScore}</div>
+          <div style={{ fontSize: 22, fontWeight: 800 }}>{trustScore}</div>
           <div style={{ color: "#666" }}>/ 100</div>
-        </div>
-        <div style={{ marginTop: 6, color: "#666" }}>
-          Based on sourcing, consistency, and cross-outlet support.
         </div>
       </SectionCard>
 
       <SectionCard title="Key claims">
-        <ul style={{ margin: 0, paddingLeft: 18 }}>
-          {mockClaims.map((c) => (
-            <li key={c} style={{ marginBottom: 6 }}>
-              {c}
-            </li>
-          ))}
-        </ul>
+        {claims.length === 0 ? (
+          <div style={{ color: "#666" }}>No claims yet.</div>
+        ) : (
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
+            {claims.map((c: any, i: number) => {
+              const text = typeof c === "string" ? c : c?.claim ?? JSON.stringify(c);
+              const key = (typeof c === "object" && c?.id) ? c.id : `${i}`;
+              return (
+                <li key={key} style={{ marginBottom: 6 }}>
+                  {text}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </SectionCard>
 
       <SectionCard title="Political lean">
         <div>
-          <span style={{ fontWeight: 700 }}>{mockLean}</span>
-        </div>
-        <div style={{ marginTop: 6, color: "#666" }}>
-          Explanation: detected framing + topic selection signals.
+          <span style={{ fontWeight: 700 }}>{overallBias}</span>
         </div>
       </SectionCard>
 
       <SectionCard title="Bias indicator">
         <div>
-          <span style={{ fontWeight: 700 }}>{mockBias}</span>
-        </div>
-        <div style={{ marginTop: 6, color: "#666" }}>
-          Notes: loaded language, missing counterpoints, certainty cues.
+          <span style={{ fontWeight: 700 }}>{biasScore ?? "N/A"}</span>
         </div>
       </SectionCard>
     </div>
   );
 }
 
-function RelatedPage({ url }: { url: string | null }) {
+// function AnalysisPage({ url }: { url: string | null }) {
+  
+//   // Later: replace these with real backend results
+//   const mockTrustScore = 75;
+//   const mockLean = "Center-left";
+//   const mockBias = "Low–Medium";
+
+//   const mockClaims = [
+//     "Claim 1: ...",
+//     "Claim 2: ...",
+//     "Claim 3: ...",
+//   ];
+
+//   return (
+//     <div>
+//       <SectionCard title="Overview">
+//         <div style={{ color: "#666", wordBreak: "break-all" }}>
+//           {url ?? "No URL detected"}
+//         </div>
+//         <div style={{ marginTop: 6 }}>
+//           Status: <span style={{ color: "#666" }}>Ready to analyze</span>
+//         </div>
+//       </SectionCard>
+
+//       <SectionCard title="Trust score">
+//         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+//           <div style={{ fontSize: 22, fontWeight: 800 }}>{mockTrustScore}</div>
+//           <div style={{ color: "#666" }}>/ 100</div>
+//         </div>
+//         <div style={{ marginTop: 6, color: "#666" }}>
+//           Based on sourcing, consistency, and cross-outlet support.
+//         </div>
+//       </SectionCard>
+
+//       <SectionCard title="Key claims">
+//         <ul style={{ margin: 0, paddingLeft: 18 }}>
+//           {mockClaims.map((c) => (
+//             <li key={c} style={{ marginBottom: 6 }}>
+//               {c}
+//             </li>
+//           ))}
+//         </ul>
+//       </SectionCard>
+
+//       <SectionCard title="Political lean">
+//         <div>
+//           <span style={{ fontWeight: 700 }}>{mockLean}</span>
+//         </div>
+//         <div style={{ marginTop: 6, color: "#666" }}>
+//           Explanation: detected framing + topic selection signals.
+//         </div>
+//       </SectionCard>
+
+//       <SectionCard title="Bias indicator">
+//         <div>
+//           <span style={{ fontWeight: 700 }}>{mockBias}</span>
+//         </div>
+//         <div style={{ marginTop: 6, color: "#666" }}>
+//           Notes: loaded language, missing counterpoints, certainty cues.
+//         </div>
+//       </SectionCard>
+//     </div>
+//   );
+// }
+
+// function RelatedPage({ url }: { url: string | null }) {
+//   return (
+//     <div>
+//       <h2 style={{ fontSize: 14, marginTop: 0 }}>Related Articles</h2>
+//       <p style={{ marginTop: 0 }}>
+//         Here you’ll list key claims extracted from:
+//       </p>
+//       <code
+//         style={{
+//           display: "block",
+//           fontSize: 11,
+//           background: "#f4f4f4",
+//           padding: 6,
+//           borderRadius: 4,
+//           wordBreak: "break-all",
+//         }}
+//       >
+//         {url ?? "No URL yet"}
+//       </code>
+//       <p style={{ fontSize: 12, marginTop: 8 }}>
+//         Each claim can have:
+//       </p>
+//       <ul style={{ paddingLeft: 18 }}>
+//         <li>Verdict (true / mixed / false / unverified)</li>
+//         <li>Confidence score</li>
+//         <li>Evidence links</li>
+//       </ul>
+//     </div>
+//   );
+// }
+
+function RelatedPage({ url, analysis }: { url: string | null; analysis: AnalysisResponse | null }) {
+  const related = analysis?.relatedArticles ?? [];
+
   return (
     <div>
       <h2 style={{ fontSize: 14, marginTop: 0 }}>Related Articles</h2>
-      <p style={{ marginTop: 0 }}>
-        Here you’ll list key claims extracted from:
-      </p>
+
       <code
         style={{
           display: "block",
@@ -286,22 +406,33 @@ function RelatedPage({ url }: { url: string | null }) {
           padding: 6,
           borderRadius: 4,
           wordBreak: "break-all",
+          marginBottom: 10,
         }}
       >
         {url ?? "No URL yet"}
       </code>
-      <p style={{ fontSize: 12, marginTop: 8 }}>
-        Each claim can have:
-      </p>
-      <ul style={{ paddingLeft: 18 }}>
-        <li>Verdict (true / mixed / false / unverified)</li>
-        <li>Confidence score</li>
-        <li>Evidence links</li>
-      </ul>
+
+      {related.length === 0 ? (
+        <div style={{ fontSize: 12, color: "#666" }}>No related articles yet. Run analysis first.</div>
+      ) : (
+        <ul style={{ paddingLeft: 18, margin: 0 }}>
+          {related.map((a, idx) => (
+            <li key={a.id ?? idx} style={{ marginBottom: 10 }}>
+              <div style={{ fontWeight: 700 }}>{a.title ?? "Untitled"}</div>
+              <div style={{ fontSize: 12, color: "#666" }}>{a.source ?? ""}</div>
+              {a.url && (
+                <div style={{ fontSize: 12, wordBreak: "break-all" }}>
+                  {a.url}
+                </div>
+              )}
+              {a.excerpt && <div style={{ fontSize: 12, color: "#666" }}>{a.excerpt}</div>}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
-
 function SettingsPage() {
   return (
     <div>
