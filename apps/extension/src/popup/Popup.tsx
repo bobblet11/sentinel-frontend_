@@ -83,6 +83,20 @@ export function Popup() {
       if (!tab?.id) throw new Error("No active tab found.");
 
       // This sends message to content script; content script should forward to background which POSTs to FastAPI
+      // const res = await chrome.tabs.sendMessage(tab.id, { type: "TRIGGER_ANALYZE" });
+      // ✅ Get the actual built content script file from the extension manifest
+      const manifest = chrome.runtime.getManifest();
+      const contentFile = manifest.content_scripts?.[0]?.js?.[0];
+
+      if (!contentFile) {
+        throw new Error("No content script file found in manifest.");
+      }
+
+      // ✅ Inject it (only needed if the tab doesn't already have it)
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: [contentFile], // e.g. "assets/main.tsx-SPegSPP1.js"
+      });
       const res = await chrome.tabs.sendMessage(tab.id, { type: "TRIGGER_ANALYZE" });
 
       console.log("✅ Popup got back:", res);
@@ -90,8 +104,6 @@ export function Popup() {
       if (!res?.ok) {
         throw new Error(res?.error ?? "Analyze failed (no ok response).");
       }
-
-      // Your content/background should return { ok: true, data: ... }
       setAnalysis(res.data ?? null);
       setPage("analysis");
     } catch (e: any) {
@@ -103,14 +115,15 @@ export function Popup() {
   }
 
   return (
-    <div
-      style={{
-        width: 360,
-        minHeight: 400,
-        padding: 16,
-        fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-      }}
-    >
+    // <div
+    //   style={{
+    //     width: 360,
+    //     minHeight: 400,
+    //     padding: 16,
+    //     fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
+    //   }}
+    // >
+    <div style={{ height: "100vh", display: "flex", flexDirection: "column" }}>
       {/* Header */}
       <header
         style={{
@@ -187,7 +200,7 @@ export function Popup() {
       </nav>
 
       {/* Main content area (pages) */}
-      <main
+      {/* <main
         style={{
           borderRadius: 8,
           border: "1px solid #eee",
@@ -196,7 +209,8 @@ export function Popup() {
           maxHeight: 220,
           overflowY: "auto",
         }}
-      >
+      > */}
+      <main style={{ flex: 1, overflowY: "auto" }}>
         {page === "analysis" && <AnalysisPage url={url} analysis={analysis} />}
         {page === "related" && <RelatedPage url={url} analysis={analysis} />}
         {page === "settings" && <SettingsPage />}

@@ -1,3 +1,8 @@
+// Make the side panel open when the user clicks the extension icon
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+});
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "ANALYZE_PAGE") {
     (async () => {

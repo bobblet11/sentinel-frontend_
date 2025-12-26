@@ -4,10 +4,8 @@
     "version": "0.0.1",
     "description": "Realtime misinformation analysis",
     
-    "permissions": ["tabs", "activeTab"],
-    "host_permissions": ["<all_urls>",
-            "http://127.0.0.1:8000/*",
-          "http://localhost:8000/*"],
+    "permissions": ["tabs", "activeTab", "scripting", "sidePanel"],
+    "host_permissions": ["<all_urls>"],
 
     "icons": {
         "192": "logo192.png",
@@ -24,8 +22,11 @@
       }
     ],
     "action": {
-      "default_popup": "popup.html",
       "default_title": "Open Sentinel"
-      }
+      },
+    "side_panel": {
+      "default_path": "popup.html"
+
+    }
   }
   
