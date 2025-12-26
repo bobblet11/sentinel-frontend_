@@ -1,6 +1,6 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
-import { Widget } from "./Widget";
+// import React from "react";
+// import ReactDOM from "react-dom/client";
+// import { Widget } from "./Widget";
 
 console.log("✅ Sentinel content script loaded on:", location.href);
 
@@ -13,11 +13,11 @@ function injectWidget() {
   container.style.zIndex = "999999";
   document.body.appendChild(container);
 
-  ReactDOM.createRoot(container).render(
-    <React.StrictMode>
-      <Widget />
-    </React.StrictMode>
-  );
+  // ReactDOM.createRoot(container).render(
+  //   <React.StrictMode>
+  //     <Widget />
+  //   </React.StrictMode>
+  // );
 }
 function extractPageContent() {
   const title =
