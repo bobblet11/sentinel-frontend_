@@ -7,6 +7,7 @@ type AnalysisResponse = {
   article?: {
     title?: string;
     source?: string;
+    url?: string;
   };
   trustScore?: number;
   keyClaims?: KeyClaim[];
@@ -54,6 +55,7 @@ export function Popup() {
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [extractedTitle, setExtractedTitle] = useState<string | null>(null);
 
 
   
@@ -108,6 +110,7 @@ export function Popup() {
       }
       setAnalysis(res.data ?? null);
       setUrl(tab.url ?? null); // Update URL to match the analyzed page
+      setExtractedTitle(res.extractedTitle ?? null); // Store extracted title from page
       setPage("analysis");
     } catch (e: any) {
       console.error(e);
@@ -168,7 +171,7 @@ export function Popup() {
       </nav>
 
       <main style={{ flex: 1, overflowY: "auto" }}>
-        {page === "analysis" && <AnalysisPage url={url} analysis={analysis} />}
+        {page === "analysis" && <AnalysisPage url={url} analysis={analysis} extractedTitle={extractedTitle} />}
         {page === "related" && <RelatedPage url={url} analysis={analysis} />}
         {page === "settings" && <SettingsPage />}
       </main>
@@ -221,15 +224,16 @@ function SectionCard(props: { title: string; children: React.ReactNode }) {
 }
 
 
-function AnalysisPage({ url, analysis }: { url: string | null; analysis: AnalysisResponse | null }) {
+function AnalysisPage({ url, analysis, extractedTitle }: { url: string | null; analysis: AnalysisResponse | null; extractedTitle: string | null }) {
   const trustScore = analysis?.trustScore ?? 0;
-  const articleTitle = analysis?.article?.title ?? "Untitled article";
+  const articleTitle = extractedTitle || "Untitled article";
+  const articleUrl = url ?? "No URL detected";
   
   return (
     <div>
       <SectionCard title="Overview">
         <div style={{ fontWeight: 600, marginBottom: 6 }}>{articleTitle}</div>
-        <div style={{ color: "#666", wordBreak: "break-all" }}>{url ?? "No URL detected"}</div>
+        <div style={{ color: "#666", wordBreak: "break-all" }}>{articleUrl}</div>
         <div style={{ marginTop: 6 }}>
           Status:{" "}
           <span style={{ color: "#666" }}>{analysis ? "Analyzed" : "Not analyzed yet (click button)"}</span>
