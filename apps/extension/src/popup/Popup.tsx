@@ -107,6 +107,7 @@ export function Popup() {
         throw new Error(res?.error ?? "Analyze failed (no ok response).");
       }
       setAnalysis(res.data ?? null);
+      setUrl(tab.url ?? null); // Update URL to match the analyzed page
       setPage("analysis");
     } catch (e: any) {
       console.error(e);
