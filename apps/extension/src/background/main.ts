@@ -7,10 +7,17 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "ANALYZE_PAGE") {
     (async () => {
       try {
-       const r = await fetch("http://127.0.0.1:8000/analyze", {
+        // Transform payload to match backend expected format
+        const { url, text, title } = msg.payload;
+        const backendPayload = {
+          url,
+          content: text || title || "",
+        };
+
+        const r = await fetch("http://127.0.0.1:8000/analysis/analyze", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(msg.payload),
+            body: JSON.stringify(backendPayload),
           });
         const data = await r.json();
         sendResponse({ ok: true, data });
