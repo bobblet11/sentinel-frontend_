@@ -25,6 +25,12 @@ async function sendToBackendViaBackground() {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg.type === "PING") {
+    // Simple health check to see if content script is loaded
+    sendResponse({ ok: true });
+    return true;
+  }
+  
   if (msg.type === "TRIGGER_ANALYZE") {
     console.log("🔥 TRIGGER_ANALYZE received in content script");
     sendToBackendViaBackground()

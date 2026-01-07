@@ -86,21 +86,31 @@ export function Popup() {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab?.id) throw new Error("No active tab found.");
 
-      // This sends message to content script; content script should forward to background which POSTs to FastAPI
-      // const res = await chrome.tabs.sendMessage(tab.id, { type: "TRIGGER_ANALYZE" });
-      // ✅ Get the actual built content script file from the extension manifest
-      const manifest = chrome.runtime.getManifest();
-      const contentFile = manifest.content_scripts?.[0]?.js?.[0];
-
-      if (!contentFile) {
-        throw new Error("No content script file found in manifest.");
+      // Try to send a test message to see if content script is already loaded
+      let contentScriptLoaded = false;
+      try {
+        await chrome.tabs.sendMessage(tab.id, { type: "PING" });
+        contentScriptLoaded = true;
+      } catch (e) {
+        // Content script not loaded yet, will inject below
+        contentScriptLoaded = false;
       }
 
-      // ✅ Inject it (only needed if the tab doesn't already have it)
-      await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        files: [contentFile], // e.g. "assets/main.tsx-SPegSPP1.js"
-      });
+      // Inject content script only if not already loaded
+      if (!contentScriptLoaded) {
+        const manifest = chrome.runtime.getManifest();
+        const contentFile = manifest.content_scripts?.[0]?.js?.[0];
+
+        if (!contentFile) {
+          throw new Error("No content script file found in manifest.");
+        }
+
+        await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: [contentFile], // e.g. "assets/main.tsx-SPegSPP1.js"
+        });
+      }
+
       const res = await chrome.tabs.sendMessage(tab.id, { type: "TRIGGER_ANALYZE" });
 
       console.log("✅ Popup got back:", res);
