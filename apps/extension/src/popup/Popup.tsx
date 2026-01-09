@@ -1,5 +1,6 @@
 // src/popup/Popup.tsx
 import { useEffect, useState, useMemo } from "react";
+import * as S from "./styles";
 
 type Page = "analysis" | "related" | "settings";
 
@@ -139,17 +140,11 @@ export function Popup() {
     //     fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
     //   }}
     // >
-    <div style={{ height: "100vh", display: "flex", flexDirection: "column", fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, sans-serif"}}>
+    <div style={S.containers.popup}>
       {/* Header */}
-      <header
-        style={{
-          marginBottom: 12,
-          borderBottom: "1px solid #eee",
-          paddingBottom: 8,
-        }}
-      >
-        <h1 style={{ margin: 0, fontSize: 18 }}>Sentinel</h1>
-        <p style={{ margin: "4px 0 0", fontSize: 12, color: "#666" }}>
+      <header style={S.containers.header}>
+        <h1 style={S.text.title}>Sentinel</h1>
+        <p style={S.text.subtitle}>
           Real-time article analysis
         </p>
       </header>
@@ -158,29 +153,23 @@ export function Popup() {
       <button
         onClick={analyzeCurrentTab}
         disabled={isAnalyzing}
-        style={{ margin: 8, cursor: isAnalyzing ? "not-allowed" : "pointer" }}
+        style={isAnalyzing ? S.buttons.analyzeDisabled : S.buttons.analyze}
       >
         {isAnalyzing ? "Analyzing..." : "Analyze current page"}
       </button>
       {error && (
-        <div style={{ margin: "0 8px 12px", fontSize: 12, color: "#b00020" }}>
+        <div style={S.text.error}>
           {error}
         </div>
       )}
 
-      <nav
-        style={{
-          display: "flex",
-          gap: 8,
-          marginBottom: 12,
-        }}
-      >
+      <nav style={S.containers.nav}>
         <TabButton label="Analysis" active={page === "analysis"} onClick={() => setPage("analysis")} />
         <TabButton label="Related" active={page === "related"} onClick={() => setPage("related")} />
         <TabButton label="Settings" active={page === "settings"} onClick={() => setPage("settings")} />
       </nav>
 
-      <main style={{ flex: 1, overflowY: "auto" }}>
+      <main style={S.containers.main}>
         {page === "analysis" && <AnalysisPage url={url} analysis={analysis} extractedTitle={extractedTitle} />}
         {page === "related" && <RelatedPage url={url} analysis={analysis} />}
         {page === "settings" && <SettingsPage />}
@@ -199,16 +188,7 @@ function TabButton(props: {
   return (
     <button
       onClick={props.onClick}
-      style={{
-        flex: 1,
-        padding: "6px 8px",
-        borderRadius: 999,
-        border: props.active ? "1px solid #111" : "1px solid #ccc",
-        background: props.active ? "#111" : "#fff",
-        color: props.active ? "#fff" : "#333",
-        fontSize: 12,
-        cursor: "pointer",
-      }}
+      style={S.buttons.tab.base(props.active)}
     >
       {props.label}
     </button>
@@ -216,19 +196,11 @@ function TabButton(props: {
 }
 function SectionCard(props: { title: string; children: React.ReactNode }) {
   return (
-    <section
-      style={{
-        border: "1px solid #eee",
-        borderRadius: 10,
-        padding: 10,
-        marginBottom: 10,
-        background: "#fff",
-      }}
-    >
-      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+    <section style={S.cards.section}>
+      <div style={S.typography.sectionTitle}>
         {props.title}
       </div>
-      <div style={{ fontSize: 12, color: "#333" }}>{props.children}</div>
+      <div style={S.typography.sectionBody}>{props.children}</div>
     </section>
   );
 }
@@ -240,20 +212,26 @@ function AnalysisPage({ url, analysis, extractedTitle }: { url: string | null; a
   const articleUrl = url ?? "No URL detected";
   
   return (
-    <div>
+    <div style={S.containers.page}>
+      <div style={S.typography.title}>
+        Analysis
+      </div>
+      <div style={S.typography.subtitle}>
+        Real-time fact-checking and bias detection
+      </div>
       <SectionCard title="Overview">
         <div style={{ fontWeight: 600, marginBottom: 6 }}>{articleTitle}</div>
-        <div style={{ color: "#666", wordBreak: "break-all" }}>{articleUrl}</div>
+        <div style={S.text.muted}>{articleUrl}</div>
         <div style={{ marginTop: 6 }}>
           Status:{" "}
-          <span style={{ color: "#666" }}>{analysis ? "Analyzed" : "Not analyzed yet (click button)"}</span>
+          <span style={S.text.muted}>{analysis ? "Analyzed" : "Not analyzed yet (click button)"}</span>
         </div>
       </SectionCard>
 
       <SectionCard title="Trust score">
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <div style={{ fontSize: 22, fontWeight: 800 }}>{trustScore}</div>
-          <div style={{ color: "#666" }}>/ 100</div>
+          <div style={S.text.muted}>/ 100</div>
         </div>
       </SectionCard>
 
@@ -566,19 +544,19 @@ function verdictStyle(verdict?: string): { label: string; bg: string; fg: string
 
   switch (key) {
     case "true":
-      return { label: "True", bg: "#e8f7ee", fg: "#1f7a3a", icon: "✓" };
+      return { label: "True", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
     case "mostly-true":
-      return { label: "Mostly True", bg: "#e8f7ee", fg: "#1f7a3a", icon: "✓" };
+      return { label: "Mostly True", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
     case "mixed":
-      return { label: "Mixed", bg: "#fff6d6", fg: "#8a6a00", icon: "!" };
+      return { label: "Mixed", bg: S.colors.verdictMixed.bg, fg: S.colors.verdictMixed.fg, icon: "!" };
     case "misleading":
-      return { label: "Misleading", bg: "#ffe7d6", fg: "#9a4b00", icon: "!" };
+      return { label: "Misleading", bg: S.colors.verdictMisleading.bg, fg: S.colors.verdictMisleading.fg, icon: "!" };
     case "false":
-      return { label: "False", bg: "#fde7ea", fg: "#9b1c2f", icon: "✕" };
+      return { label: "False", bg: S.colors.verdictFalse.bg, fg: S.colors.verdictFalse.fg, icon: "✕" };
     case "unverified":
-      return { label: "Unverified", bg: "#eef1f5", fg: "#425466", icon: "?" };
+      return { label: "Unverified", bg: S.colors.verdictUnverified.bg, fg: S.colors.verdictUnverified.fg, icon: "?" };
     default:
-      return { label: verdict ? verdict : "Unknown", bg: "#eef1f5", fg: "#425466", icon: "?" };
+      return { label: verdict ? verdict : "Unknown", bg: S.colors.verdictUnverified.bg, fg: S.colors.verdictUnverified.fg, icon: "?" };
   }
 }
 
@@ -780,10 +758,10 @@ function normalizePercent(x?: number): number | null {
 
 function sentimentPillStyle(sentiment: string): React.CSSProperties {
   const s = sentiment.toLowerCase();
-  if (s.includes("positive")) return { background: "#e8f7ee", color: "#1f7a3a" };
-  if (s.includes("negative")) return { background: "#fde7ea", color: "#9b1c2f" };
-  if (s.includes("neutral")) return { background: "#eef1f5", color: "#425466" };
-  return { background: "#eef1f5", color: "#425466" };
+  if (s.includes("positive")) return S.colors.sentimentPositive;
+  if (s.includes("negative")) return S.colors.sentimentNegative;
+  if (s.includes("neutral")) return S.colors.sentimentNeutral;
+  return S.colors.sentimentNeutral;
 }
 
 function capitalize(s: string) {
@@ -796,11 +774,11 @@ function RelatedPage({ analysis }: { url: string | null; analysis: AnalysisRespo
   const related = analysis?.relatedArticles ?? [];
 
   return (
-    <div style={{ padding: 12 }}>
-      <div style={{ fontSize: 18, fontWeight: 900, marginBottom: 6 }}>
+    <div style={S.containers.page}>
+      <div style={S.typography.title}>
         Related Coverage
       </div>
-      <div style={{ fontSize: 13, color: "#666", marginBottom: 14 }}>
+      <div style={S.typography.subtitle}>
         See how different news outlets are covering this topic
       </div>
 
@@ -809,7 +787,7 @@ function RelatedPage({ analysis }: { url: string | null; analysis: AnalysisRespo
           No related articles yet. Run analysis first.
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div style={S.flex.column}>
           {related.map((a, idx) => (
             <RelatedArticleCard key={a.id ?? idx} article={a} />
           ))}
@@ -825,17 +803,10 @@ function RelatedArticleCard(props: { article: NonNullable<AnalysisResponse["rela
   const timeAgo = formatTimeAgo(a.publishedAt);
 
   return (
-    <div
-      style={{
-        border: "1px solid #eee",
-        borderRadius: 16,
-        padding: 16,
-        background: "#fff",
-      }}
-    >
+    <div style={S.cards.claim}>
       {/* Title row + external link icon */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
-        <div style={{ fontSize: 18, fontWeight: 900, lineHeight: 1.2 }}>
+        <div style={S.typography.claimText}>
           {a.title ?? "Untitled"}
         </div>
 
@@ -844,52 +815,30 @@ function RelatedArticleCard(props: { article: NonNullable<AnalysisResponse["rela
             href={a.url}
             target="_blank"
             rel="noreferrer"
-            style={{
-              textDecoration: "none",
-              color: "#8a8f98",
-              fontSize: 18,
-              padding: 6,
-              borderRadius: 10,
-            }}
+            style={S.links.external}
             title="Open article"
           >
             ↗
           </a>
         ) : (
-          <span style={{ color: "#ccc", fontSize: 18, padding: 6 }}>↗</span>
+          <span style={S.links.disabled}>↗</span>
         )}
       </div>
 
       {/* Excerpt */}
       {a.excerpt && (
-        <div style={{ marginTop: 12, fontSize: 15, color: "#616975", lineHeight: 1.45 }}>
+        <div style={{ marginTop: 12, fontSize: 12, color: S.colors.secondary, lineHeight: 1.45 }}>
           {trimExcerpt(a.excerpt, 180)}
         </div>
       )}
 
       {/* Footer row */}
-      <div
-        style={{
-          marginTop: 16,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 10,
-        }}
-      >
-        <div style={{ fontSize: 14, color: "#7b828c", fontWeight: 600 }}>
+      <div style={{ marginTop: 12, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+        <div style={{ fontSize: 11, color: S.colors.tertiary, fontWeight: 600 }}>
           {(a.source ?? "Unknown outlet")}{timeAgo ? `  •  ${timeAgo}` : ""}
         </div>
 
-        <span
-          style={{
-            padding: "6px 12px",
-            borderRadius: 999,
-            fontWeight: 900,
-            fontSize: 13,
-            ...pill,
-          }}
-        >
+        <span style={S.pills.bias(pill.background)}>
           {pill.label}
         </span>
       </div>
@@ -903,14 +852,14 @@ function leanPill(bias?: string): { label: string; background: string; color: st
   // Match screenshot: Left=blue, Center=gray, Right=red
   if (b.includes("left")) {
     // center-left also counts as left-ish
-    return { label: "Left", background: "#2d5bff", color: "#fff" };
+    return { label: "Left", background: S.colors.biasLeft, color: "#fff" };
   }
   if (b.includes("right")) {
     // center-right also counts as right-ish
-    return { label: "Right", background: "#d11b1b", color: "#fff" };
+    return { label: "Right", background: S.colors.biasRight, color: "#fff" };
   }
   if (b.includes("center")) {
-    return { label: "Center", background: "#9aa3ad", color: "#fff" };
+    return { label: "Center", background: S.colors.biasCenter, color: "#fff" };
   }
 
   return { label: "N/A", background: "#eef1f5", color: "#425466" };
@@ -944,12 +893,18 @@ function formatTimeAgo(iso?: string): string | null {
 
 function SettingsPage() {
   return (
-    <div>
-      <h2 style={{ fontSize: 14, marginTop: 0 }}>Settings</h2>
+    <div style={S.containers.page}>
+      <div style={S.typography.title}>
+        Settings
+      </div>
+      <div style={S.typography.subtitle}>
+        Customize your analysis preferences
+      </div>
+      <h2 style={{ fontSize: 14, marginTop: 0 }}>Preferences</h2>
       <p style={{ marginTop: 0 }}>
         Example settings you might add:
       </p>
-      <ul style={{ paddingLeft: 18 }}>
+      <ul style={S.list.base}>
         <li>Enable / disable auto-analysis on load</li>
         <li>Preferred political spectrum visualization</li>
         <li>Data sharing & privacy controls</li>
