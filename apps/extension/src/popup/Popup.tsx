@@ -595,8 +595,9 @@ function PoliticalLeanSection(props: {
         <div
           style={{
             position: "absolute",
-            left: `calc(${markerPct}% - 52px)`,
+            left: `${markerPct}%`,
             top: 0,
+            transform: "translateX(-50%)",
             background: "#6aa6ff",
             color: "white",
             fontWeight: 800,
