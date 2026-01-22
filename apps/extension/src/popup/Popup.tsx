@@ -9,6 +9,7 @@ type AnalysisResponse = {
     title?: string;
     source?: string;
     url?: string;
+    author?: string;
   };
   trustScore?: number;
   keyClaims?: KeyClaim[];
@@ -221,7 +222,17 @@ function AnalysisPage({ url, analysis, extractedTitle }: { url: string | null; a
       </div>
       <SectionCard title="Overview">
         <div style={{ fontWeight: 600, marginBottom: 6 }}>{articleTitle}</div>
-        <div style={S.text.muted}>{articleUrl}</div>
+        {analysis?.article?.source && (
+          <div style={S.text.muted}>
+            {analysis.article.source}
+          </div>
+        )}
+        {analysis?.article?.author && (
+          <div style={{ ...S.text.muted, marginTop: 4 }}>
+            By {analysis.article.author}
+          </div>
+        )}
+        <div style={{ ...S.text.muted, marginTop: 6 }}>{articleUrl}</div>
         <div style={{ marginTop: 6 }}>
           Status:{" "}
           <span style={S.text.muted}>{analysis ? "Analyzed" : "Not analyzed yet (click button)"}</span>
@@ -582,6 +593,7 @@ function PoliticalLeanSection(props: {
   const biasKey = normalizeLean(props.overallBias);
   const label = leanLabel(biasKey);
   const markerPct = leanPositionPct(biasKey); // 0..100
+  const labelColor = leanColor(biasKey);
   const confPct = normalizePercent(props.confidence);
   const sentiment = (props.sentiment ?? "N/A").toLowerCase();
 
@@ -598,7 +610,7 @@ function PoliticalLeanSection(props: {
             left: `${markerPct}%`,
             top: 0,
             transform: "translateX(-50%)",
-            background: "#6aa6ff",
+            background: labelColor,
             color: "white",
             fontWeight: 800,
             fontSize: 14,
@@ -746,6 +758,18 @@ function leanPositionPct(k: LeanKey): number {
     case "center-right": return 65;
     case "right": return 90;
     default: return 50;
+  }
+}
+
+// get color for the lean segment
+function leanColor(k: LeanKey): string {
+  switch (k) {
+    case "left": return "#2d5bff";
+    case "center-left": return "#6aa6ff";
+    case "center": return "#9aa3ad";
+    case "center-right": return "#f06d6d";
+    case "right": return "#d11b1b";
+    default: return "#9aa3ad";
   }
 }
 
