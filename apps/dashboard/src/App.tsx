@@ -32,6 +32,126 @@ const MOCK: ArticleRow[] = [
     trustScore: 71,
     publishedAt: "2025-12-18T14:30:00Z",
   },
+  {
+    id: "4",
+    title: "Scientists Warn of Rising Sea Levels",
+    outlet: "The Guardian",
+    url: "https://example.com/4",
+    topic: "Climate",
+    leaning: "Center-Left",
+    trustScore: 88,
+    publishedAt: "2025-12-21T08:15:00Z",
+  },
+  {
+    id: "5",
+    title: "Tech Giants Face Antitrust Legislation",
+    outlet: "Wall Street Journal",
+    url: "https://example.com/5",
+    topic: "Technology",
+    leaning: "Center-Right",
+    trustScore: 79,
+    publishedAt: "2025-12-20T16:45:00Z",
+  },
+  {
+    id: "6",
+    title: "New AI Regulation Framework Proposed",
+    outlet: "TechCrunch",
+    url: "https://example.com/6",
+    topic: "Technology",
+    leaning: "Center",
+    trustScore: 75,
+    publishedAt: "2025-12-19T12:20:00Z",
+  },
+  {
+    id: "7",
+    title: "Medicare Expansion Bill Gains Support",
+    outlet: "The Nation",
+    url: "https://example.com/7",
+    topic: "Health",
+    leaning: "Left",
+    trustScore: 68,
+    publishedAt: "2025-12-17T11:00:00Z",
+  },
+  {
+    id: "8",
+    title: "Federal Reserve Raises Interest Rates",
+    outlet: "Bloomberg",
+    url: "https://example.com/8",
+    topic: "Economy",
+    leaning: "Center",
+    trustScore: 91,
+    publishedAt: "2025-12-20T14:30:00Z",
+  },
+  {
+    id: "9",
+    title: "Immigration Reform Debate Intensifies",
+    outlet: "Fox News",
+    url: "https://example.com/9",
+    topic: "Politics",
+    leaning: "Right",
+    trustScore: 58,
+    publishedAt: "2025-12-19T18:00:00Z",
+  },
+  {
+    id: "10",
+    title: "Supreme Court Ruling on Voting Rights",
+    outlet: "NPR",
+    url: "https://example.com/10",
+    topic: "Politics",
+    leaning: "Center-Left",
+    trustScore: 86,
+    publishedAt: "2025-12-18T10:45:00Z",
+  },
+  {
+    id: "11",
+    title: "Unemployment Rate Hits Record Low",
+    outlet: "CNBC",
+    url: "https://example.com/11",
+    topic: "Economy",
+    leaning: "Center",
+    trustScore: 82,
+    publishedAt: "2025-12-21T09:30:00Z",
+  },
+  {
+    id: "12",
+    title: "Private Healthcare Costs Continue to Rise",
+    outlet: "Forbes",
+    url: "https://example.com/12",
+    topic: "Health",
+    leaning: "Center-Right",
+    trustScore: 76,
+    publishedAt: "2025-12-16T15:20:00Z",
+  },
+  {
+    id: "13",
+    title: "Renewable Energy Investment Surges",
+    outlet: "Mother Jones",
+    url: "https://example.com/13",
+    topic: "Climate",
+    leaning: "Left",
+    trustScore: 73,
+    publishedAt: "2025-12-17T13:40:00Z",
+  },
+  {
+    id: "14",
+    title: "Big Tech Unveils New Privacy Features",
+    outlet: "Wired",
+    url: "https://example.com/14",
+    topic: "Technology",
+    leaning: "Center-Left",
+    trustScore: 81,
+    publishedAt: "2025-12-18T07:50:00Z",
+  },
+  {
+    id: "15",
+    title: "Congressional Gridlock Over Budget Bill",
+    outlet: "Politico",
+    url: "https://example.com/15",
+    topic: "Politics",
+    leaning: "Center",
+    trustScore: 78,
+    publishedAt: "2025-12-20T11:15:00Z",
+  },
 ];
 
 type GroupBy = "none" | "topic" | "leaning";
@@ -40,7 +160,7 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState<string>("All");
   const [lean, setLean] = useState<Lean | "All">("All");
-  const [groupBy, setGroupBy] = useState<GroupBy>("none");
+  const [groupBy, setGroupBy] = useState<GroupBy>("topic");
 
   const topics = useMemo(() => {
     const set = new Set(MOCK.map((a) => a.topic));
@@ -77,6 +197,19 @@ export default function App() {
     }
     return out;
   }, [filtered, groupBy]);
+
+  const metrics = useMemo(() => {
+    const uniqueTopics = new Set(filtered.map((a) => a.topic)).size;
+    const avgTrust = filtered.length > 0
+      ? Math.round(filtered.reduce((sum, a) => sum + a.trustScore, 0) / filtered.length)
+      : 0;
+
+    return {
+      articlesTracked: filtered.length,
+      topicsCount: uniqueTopics,
+      avgTrustScore: avgTrust,
+    };
+  }, [filtered]);
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", padding: 20, fontFamily: "system-ui" }}>
@@ -126,6 +259,29 @@ export default function App() {
         </select>
       </div>
 
+      {/* Metrics */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(3, 1fr)",
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
+        <MetricCard
+          label="Articles Tracked"
+          value={metrics.articlesTracked}
+        />
+        <MetricCard
+          label="Topics"
+          value={metrics.topicsCount}
+        />
+        <MetricCard
+          label="Avg Trust Score"
+          value={metrics.avgTrustScore}
+        />
+      </div>
+
       {/* Table(s) */}
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {Object.entries(grouped).map(([groupName, rows]) => (
@@ -142,7 +298,7 @@ export default function App() {
                   <tr style={{ background: "#fafafa", textAlign: "left" }}>
                     <Th>Title</Th>
                     <Th>Topic</Th>
-                    <Th>Leaning</Th>
+                    <Th style={{ minWidth: 120 }}>Leaning</Th>
                     <Th>Trust</Th>
                     <Th>Outlet</Th>
                     <Th>Published</Th>
@@ -158,7 +314,7 @@ export default function App() {
                         </a>
                       </Td>
                       <Td>{a.topic}</Td>
-                      <Td>
+                      <Td style={{ minWidth: 120 }}>
                         <LeanPill lean={a.leaning} />
                       </Td>
                       <Td>{a.trustScore}</Td>
@@ -184,8 +340,28 @@ export default function App() {
   );
 }
 
-function Th(props: { children: React.ReactNode }) {
-  return <th style={{ padding: 12, fontSize: 12, color: "#666", fontWeight: 800 }}>{props.children}</th>;
+function MetricCard({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div
+      style={{
+        border: "1px solid #eee",
+        borderRadius: 12,
+        padding: 16,
+        background: "#fafafa",
+      }}
+    >
+      <div style={{ fontSize: 12, color: "#666", fontWeight: 700, marginBottom: 8 }}>
+        {label}
+      </div>
+      <div style={{ fontSize: 28, fontWeight: 900, color: "#111" }}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function Th(props: { children: React.ReactNode; style?: React.CSSProperties }) {
+  return <th style={{ padding: 12, fontSize: 12, color: "#666", fontWeight: 800, ...(props.style ?? {}) }}>{props.children}</th>;
 }
 
 function Td(props: React.TdHTMLAttributes<HTMLTableCellElement>) {
