@@ -1,13 +1,13 @@
 console.log("✅ Sentinel content script loaded on:", location.href);
 
 function extractPageContent() {
-  const title =
+  const article_title =
     document.querySelector("h1")?.textContent?.trim() ??
     document.title ??
     "";
 
-  const text = document.body?.innerText?.trim() ?? "";
-  const url = location.href;
+  const article_text = document.body?.innerText?.trim() ?? "";
+  const article_url = location.href;
   
   // Extract full HTML
   const article_html = document.documentElement.outerHTML;
@@ -17,21 +17,21 @@ function extractPageContent() {
     document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") ??
     document.querySelector('meta[name="application-name"]')?.getAttribute("content") ??
     document.querySelector('meta[name="publisher"]')?.getAttribute("content") ??
-    new URL(url).hostname;
+    new URL(article_url).hostname;
   
   // Try to extract summary/description from meta tags
-  const summary = 
+  const article_summary = 
     document.querySelector('meta[property="og:description"]')?.getAttribute("content") ??
     document.querySelector('meta[name="description"]')?.getAttribute("content") ??
     "";
   
   return { 
-    title, 
-    text, 
-    url,
+    article_title, 
+    article_text, 
+    article_url,
     article_html,
     news_outlet,
-    summary
+    article_summary
   };
 }
 
@@ -58,8 +58,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === "TRIGGER_ANALYZE") {
     console.log("🔥 TRIGGER_ANALYZE received in content script");
     sendToBackendViaBackground()
-      .then(sendResponse)
-      .catch((e) => sendResponse({ ok: false, error: String(e) }));
+      .then((result) => {
+        sendResponse(result);
+      })
+      .catch((e) => {
+        sendResponse({ ok: false, error: String(e) });
+      });
     return true; 
   }
 });
