@@ -9,16 +9,17 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     (async () => {
       try {
         // Transform payload to match backend expected format
-        const { url, title, article_html, news_outlet, summary } = msg.payload;
+        const { article_url, article_title, article_html, article_text, news_outlet, article_summary } = msg.payload;
         const backendPayload: any = {
-          article_url: url,
+          article_url,
         };
         
         // Add optional fields only if they have meaningful values
-        if (title) backendPayload.title = title;
         if (article_html) backendPayload.article_html = article_html;
+        if (article_text) backendPayload.article_text = article_text;
+        if (article_title) backendPayload.article_title = article_title;
+        if (article_summary) backendPayload.article_summary = article_summary;
         if (news_outlet) backendPayload.news_outlet = news_outlet;
-        if (summary) backendPayload.summary = summary;
 
         console.log("📤 Sending request to backend API:", backendPayload);
 
@@ -46,7 +47,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         console.log("✅ Job submitted successfully with ID:", jobId);
         
         // Send response before starting background polling
-        sendResponse({ ok: true, data: jobResponse, jobId, extractedTitle: title, extractedUrl: url });
+        sendResponse({ ok: true, data: jobResponse, jobId, extractedTitle: article_title, extractedUrl: article_url });
         
         // Step 2: Poll for job completion in the background (after response is sent)
         setTimeout(() => {
