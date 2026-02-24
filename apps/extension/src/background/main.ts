@@ -38,56 +38,124 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         
         console.log("📥 Response from backend:", jobResponse);
         
-        if (!jobResponse.id) {
-          throw new Error("No id received from backend");
+        if (!jobResponse.uid) {
+          throw new Error("No UUID received from backend");
         }
 
-        // Return immediately with job ID
-        const jobId = jobResponse.id;
-        console.log("✅ Job submitted successfully with ID:", jobId);
+        // Return immediately with job UUID
+        const jobUid = jobResponse.uid;
+        console.log("✅ Job submitted successfully with UUID:", jobUid);
         
-        // Send response before starting background polling
-        sendResponse({ ok: true, data: jobResponse, jobId, extractedTitle: article_title, extractedUrl: article_url });
+        // Send response immediately with job UUID
+        sendResponse({ ok: true, data: jobResponse, jobUid, extractedTitle: article_title, extractedUrl: article_url });
         
         // Step 2: Poll for job completion in the background (after response is sent)
-        setTimeout(() => {
-          const pollForCompletion = async () => {
-            let attempts = 0;
-            const maxAttempts = 120; // 10 minutes max (120 * 5s)
+        const pollForCompletion = async () => {
+          let attempts = 0;
+          const maxAttempts = 120; // 10 minutes max (120 * 5s)
 
-            while (attempts < maxAttempts) {
-              await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds
+          while (attempts < maxAttempts) {
+            await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds
+            attempts++;
+            
+            try {
+              const statusResponse = await fetch(
+                `http://localhost:8001/api/v1/jobs/${jobUid}/result?timeout=30`,
+                { method: "GET" }
+              );
               
-              try {
-                const statusResponse = await fetch(
-                  `http://localhost:8001/api/v1/jobs/${jobId}`,
-                  { method: "GET" }
-                );
-                const statusData = await statusResponse.json();
-                
-                console.log(`📊 Job status check (attempt ${attempts + 1}):`, statusData);
-                
-                if (statusData.status === "COMPLETED") {
-                  console.log("✅ Job completed:", statusData);
-                  break;
-                } else if (statusData.status === "FAILED") {
-                  console.error("❌ Job failed:", statusData);
-                  break;
-                }
-              } catch (pollError) {
-                console.error("Polling error:", pollError);
+              if (!statusResponse.ok) {
+                console.warn(`HTTP error on attempt ${attempts}: ${statusResponse.status}`);
+                continue;
               }
               
-              attempts++;
+              const statusData = await statusResponse.json();
+              
+              console.log(`📊 Job status check (attempt ${attempts}/${maxAttempts}):`, statusData);
+              console.log(`   - statusData.ok: ${statusData.ok}, statusData.status: ${statusData.status}`);
+              
+              // Check if result is available
+              if (statusData.ok === true && statusData.status === "completed") {
+                console.log("✅ MATCH: Job completed on attempt", attempts);
+                console.log("✅ Job data:", statusData.data);
+                
+                // Store results in chrome storage (if available)
+                if (chrome?.storage?.local) {
+                  try {
+                    await chrome.storage.local.set({
+                      [`job_${jobUid}`]: {
+                        status: "completed",
+                        data: statusData.data,
+                        timestamp: Date.now()
+                      }
+                    });
+                    console.log("💾 Results stored in chrome.storage.local");
+                  } catch (storageError) {
+                    console.warn("⚠️ Could not store in chrome.storage:", storageError);
+                  }
+                }
+                
+                // Notify all tabs/popups that results are ready
+                chrome.runtime.sendMessage({
+                  type: "JOB_COMPLETED",
+                  jobUid,
+                  data: statusData.data
+                }).catch(() => {
+                  // Ignore errors if no listeners
+                });
+                
+                console.log("🛑 BREAKING - Polling stopped - job completed");
+                break;
+              } else if (statusData.status === "failed") {
+                console.error("❌ Job failed on attempt", attempts, ":", statusData);
+                
+                // Store error in chrome storage (if available)
+                if (chrome?.storage?.local) {
+                  try {
+                    await chrome.storage.local.set({
+                      [`job_${jobUid}`]: {
+                        status: "failed",
+                        error: statusData.error || "Job failed",
+                        timestamp: Date.now()
+                      }
+                    });
+                  } catch (storageError) {
+                    console.warn("⚠️ Could not store in chrome.storage:", storageError);
+                  }
+                }
+                
+                console.log("🛑 BREAKING - Polling stopped - job failed");
+                break;
+              } else {
+                console.log(`⏳ Job still pending (status: ${statusData.status}), will check again in 5 seconds...`);
+              }
+            } catch (pollError) {
+              console.error("Polling error:", pollError);
             }
-            
-            if (attempts >= maxAttempts) {
-              console.warn("⏱️ Job polling timed out after 10 minutes");
-            }
-          };
+          }
           
-          pollForCompletion().catch(e => console.error("Background polling error:", e));
-        }, 0);
+          if (attempts >= maxAttempts) {
+            console.warn("⏱️ Job polling timed out after 10 minutes");
+            
+            // Store timeout error (if storage available)
+            if (chrome?.storage?.local) {
+              try {
+                await chrome.storage.local.set({
+                  [`job_${jobUid}`]: {
+                    status: "timeout",
+                    error: "Job polling timed out after 10 minutes",
+                    timestamp: Date.now()
+                  }
+                });
+              } catch (storageError) {
+                console.warn("⚠️ Could not store timeout error in chrome.storage:", storageError);
+              }
+            }
+          }
+        };
+        
+        // Start polling without awaiting (runs in background)
+        pollForCompletion().catch(e => console.error("Background polling error:", e));
         
       } catch (e: any) {
         console.error("❌ Error:", e?.message ?? "Failed to fetch");
