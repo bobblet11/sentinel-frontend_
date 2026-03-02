@@ -80,6 +80,49 @@ export function Popup() {
 
     fetchCurrentTabUrl();
   }, []);
+
+  // Listen for job completion messages from background script
+  useEffect(() => {
+    const handleBackgroundMessage = (msg: any) => {
+      if (msg.type === "JOB_COMPLETED") {
+        console.log("🎉 Popup received JOB_COMPLETED:", msg);
+        setAnalysis(msg.data ?? null);
+        setIsAnalyzing(false);
+        setPage("analysis");
+      }
+    };
+
+    chrome.runtime.onMessage.addListener(handleBackgroundMessage);
+    return () => {
+      chrome.runtime.onMessage.removeListener(handleBackgroundMessage);
+    };
+  }, []);
+
+  // Check storage for any previously completed jobs when component mounts
+  useEffect(() => {
+    const checkStoredResults = async () => {
+      try {
+        if (!chrome?.storage?.local) return;
+        
+        const allItems = await chrome.storage.local.get(null);
+        // Look for any completed job results
+        for (const [key, value] of Object.entries(allItems)) {
+          const storedJob = value as { status?: string; data?: AnalysisResponse };
+          if (key.startsWith("job_") && storedJob?.status === "completed" && storedJob?.data) {
+            console.log("📦 Found stored job result:", key, storedJob.data);
+            setAnalysis(storedJob.data);
+            setIsAnalyzing(false);
+            setPage("analysis");
+            break; // Use the first completed job found
+          }
+        }
+      } catch (err) {
+        console.error("Error checking stored results:", err);
+      }
+    };
+
+    checkStoredResults();
+  }, []);
    async function analyzeCurrentTab() {
     setError(null);
     setIsAnalyzing(true);
