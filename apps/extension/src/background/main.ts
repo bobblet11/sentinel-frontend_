@@ -24,11 +24,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         console.log("📤 Sending request to backend API:", backendPayload);
 
         // Step 1: Submit the job to the API gateway
-        const r = await fetch("http://localhost:8001/api/v1/jobs", {
+        // const r = await fetch("http://localhost:8001/api/v1/jobs", {
+        //     method: "POST",
+        //     headers: { "Content-Type": "application/json" },
+        //     body: JSON.stringify(backendPayload),
+        //   });
+        const API_BASE = "https://sentinel-api.sentinel-fyp.com";
+
+        const r = await fetch(`${API_BASE}/api/v1/jobs`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(backendPayload),
-          });
+        });
         
         if (!r.ok) {
           throw new Error(`HTTP error! status: ${r.status}`);
@@ -60,7 +67,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
             
             try {
               const statusResponse = await fetch(
-                `http://localhost:8001/api/v1/jobs/${jobUid}/result?timeout=30`,
+                `${API_BASE}/api/v1/jobs/${jobUid}/result?timeout=30`,
                 { method: "GET" }
               );
               
@@ -74,8 +81,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
               console.log(`📊 Job status check (attempt ${attempts}/${maxAttempts}):`, statusData);
               console.log(`   - statusData.ok: ${statusData.ok}, statusData.status: ${statusData.status}`);
               
-              // Check if result is available
-              if (statusData.ok === true && statusData.status === "completed") {
+              // Check if result is available ("complete" is new API shape, "completed" is legacy)
+              if (statusData.ok === true && (statusData.status === "completed" || statusData.status === "complete")) {
                 console.log("✅ MATCH: Job completed on attempt", attempts);
                 console.log("✅ Job data:", statusData.data);
                 
