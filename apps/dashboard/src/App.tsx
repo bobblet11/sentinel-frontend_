@@ -1,361 +1,230 @@
-import { useMemo, useState } from "react";
-import type { ArticleRow, Lean } from "./types";
+import { useState, useEffect, useCallback, useRef } from "react";
+import type { ArticlesResponse, Lean } from "./types";
 
-const MOCK: ArticleRow[] = [
-  {
-    id: "1",
-    title: "Climate Policy Faces Republican Opposition",
-    outlet: "Conservative Daily",
-    url: "https://example.com/1",
-    topic: "Climate",
-    leaning: "Right",
-    trustScore: 62,
-    publishedAt: "2025-12-20T10:00:00Z",
-  },
-  {
-    id: "2",
-    title: "Global Leaders Reach Climate Agreement",
-    outlet: "Reuters",
-    url: "https://example.com/2",
-    topic: "Climate",
-    leaning: "Center",
-    trustScore: 84,
-    publishedAt: "2025-12-19T09:10:00Z",
-  },
-  {
-    id: "3",
-    title: "Healthcare Reform Plan Announced",
-    outlet: "Progressive Times",
-    url: "https://example.com/3",
-    topic: "Health",
-    leaning: "Left",
-    trustScore: 71,
-    publishedAt: "2025-12-18T14:30:00Z",
-  },
-  {
-    id: "4",
-    title: "Scientists Warn of Rising Sea Levels",
-    outlet: "The Guardian",
-    url: "https://example.com/4",
-    topic: "Climate",
-    leaning: "Center-Left",
-    trustScore: 88,
-    publishedAt: "2025-12-21T08:15:00Z",
-  },
-  {
-    id: "5",
-    title: "Tech Giants Face Antitrust Legislation",
-    outlet: "Wall Street Journal",
-    url: "https://example.com/5",
-    topic: "Technology",
-    leaning: "Center-Right",
-    trustScore: 79,
-    publishedAt: "2025-12-20T16:45:00Z",
-  },
-  {
-    id: "6",
-    title: "New AI Regulation Framework Proposed",
-    outlet: "TechCrunch",
-    url: "https://example.com/6",
-    topic: "Technology",
-    leaning: "Center",
-    trustScore: 75,
-    publishedAt: "2025-12-19T12:20:00Z",
-  },
-  {
-    id: "7",
-    title: "Medicare Expansion Bill Gains Support",
-    outlet: "The Nation",
-    url: "https://example.com/7",
-    topic: "Health",
-    leaning: "Left",
-    trustScore: 68,
-    publishedAt: "2025-12-17T11:00:00Z",
-  },
-  {
-    id: "8",
-    title: "Federal Reserve Raises Interest Rates",
-    outlet: "Bloomberg",
-    url: "https://example.com/8",
-    topic: "Economy",
-    leaning: "Center",
-    trustScore: 91,
-    publishedAt: "2025-12-20T14:30:00Z",
-  },
-  {
-    id: "9",
-    title: "Immigration Reform Debate Intensifies",
-    outlet: "Fox News",
-    url: "https://example.com/9",
-    topic: "Politics",
-    leaning: "Right",
-    trustScore: 58,
-    publishedAt: "2025-12-19T18:00:00Z",
-  },
-  {
-    id: "10",
-    title: "Supreme Court Ruling on Voting Rights",
-    outlet: "NPR",
-    url: "https://example.com/10",
-    topic: "Politics",
-    leaning: "Center-Left",
-    trustScore: 86,
-    publishedAt: "2025-12-18T10:45:00Z",
-  },
-  {
-    id: "11",
-    title: "Unemployment Rate Hits Record Low",
-    outlet: "CNBC",
-    url: "https://example.com/11",
-    topic: "Economy",
-    leaning: "Center",
-    trustScore: 82,
-    publishedAt: "2025-12-21T09:30:00Z",
-  },
-  {
-    id: "12",
-    title: "Private Healthcare Costs Continue to Rise",
-    outlet: "Forbes",
-    url: "https://example.com/12",
-    topic: "Health",
-    leaning: "Center-Right",
-    trustScore: 76,
-    publishedAt: "2025-12-16T15:20:00Z",
-  },
-  {
-    id: "13",
-    title: "Renewable Energy Investment Surges",
-    outlet: "Mother Jones",
-    url: "https://example.com/13",
-    topic: "Climate",
-    leaning: "Left",
-    trustScore: 73,
-    publishedAt: "2025-12-17T13:40:00Z",
-  },
-  {
-    id: "14",
-    title: "Big Tech Unveils New Privacy Features",
-    outlet: "Wired",
-    url: "https://example.com/14",
-    topic: "Technology",
-    leaning: "Center-Left",
-    trustScore: 81,
-    publishedAt: "2025-12-18T07:50:00Z",
-  },
-  {
-    id: "15",
-    title: "Congressional Gridlock Over Budget Bill",
-    outlet: "Politico",
-    url: "https://example.com/15",
-    topic: "Politics",
-    leaning: "Center",
-    trustScore: 78,
-    publishedAt: "2025-12-20T11:15:00Z",
-  },
-];
+const API_BASE = "https://sentinel-api.sentinel-fyp.com";
+const PAGE_SIZE = 25;
 
-type GroupBy = "none" | "topic" | "leaning";
+// ── API helpers ──────────────────────────────────────────────
+
+async function fetchArticles(params: {
+  search?: string;
+  leaning?: string;
+  outlet?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  page?: number;
+  limit?: number;
+}): Promise<ArticlesResponse> {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.leaning && params.leaning !== "All") qs.set("leaning", params.leaning);
+  if (params.outlet && params.outlet !== "All") qs.set("outlet", params.outlet);
+  if (params.dateFrom) qs.set("date_from", params.dateFrom);
+  if (params.dateTo) qs.set("date_to", params.dateTo);
+  qs.set("page", String(params.page ?? 1));
+  qs.set("limit", String(params.limit ?? PAGE_SIZE));
+
+  const res = await fetch(`${API_BASE}/api/v1/articles?${qs}`);
+  if (!res.ok) throw new Error(res.statusText);
+  const json = await res.json();
+
+  return {
+    articles: json.articles.map((a: any) => ({
+      id: String(a.id),
+      title: a.title || "Untitled",
+      outlet: a.news_outlet || "Unknown",
+      url: a.article_url || "#",
+      leaning: a.bias || "Unknown",
+      trustScore: a.trust_score ?? 0,
+      publishedAt: a.created_at || new Date().toISOString(),
+    })),
+    total: json.total,
+    page: json.page,
+    pages: json.pages,
+  };
+}
+
+async function fetchOutlets(): Promise<string[]> {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/outlets`);
+    if (!res.ok) return [];
+    return await res.json();
+  } catch {
+    return [];
+  }
+}
+
+// ── Debounce hook ────────────────────────────────────────────
+
+function useDebounce(value: string, ms = 400): string {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return debounced;
+}
+
+// ── App ──────────────────────────────────────────────────────
 
 export default function App() {
-  const [query, setQuery] = useState("");
-  const [topic, setTopic] = useState<string>("All");
+  // Filters
+  const [search, setSearch] = useState("");
   const [lean, setLean] = useState<Lean | "All">("All");
-  const [groupBy, setGroupBy] = useState<GroupBy>("topic");
+  const [outlet, setOutlet] = useState("All");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [page, setPage] = useState(1);
 
-  const topics = useMemo(() => {
-    const set = new Set(MOCK.map((a) => a.topic));
-    return ["All", ...Array.from(set).sort()];
+  // Data
+  const [data, setData] = useState<ArticlesResponse>({ articles: [], total: 0, page: 1, pages: 0 });
+  const [outlets, setOutlets] = useState<string[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const debouncedSearch = useDebounce(search);
+  const fetchIdRef = useRef(0);
+
+  // Fetch outlet list once
+  useEffect(() => {
+    fetchOutlets().then((list) => setOutlets(list));
   }, []);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+  // Reset to page 1 when any filter changes
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, lean, outlet, dateFrom, dateTo]);
 
-    return MOCK.filter((a) => {
-      const matchesQuery =
-        !q ||
-        a.title.toLowerCase().includes(q) ||
-        a.outlet.toLowerCase().includes(q) ||
-        a.topic.toLowerCase().includes(q);
-
-      const matchesTopic = topic === "All" || a.topic === topic;
-      const matchesLean = lean === "All" || a.leaning === lean;
-
-      return matchesQuery && matchesTopic && matchesLean;
-    }).sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-  }, [query, topic, lean]);
-
-  const grouped = useMemo(() => {
-    if (groupBy === "none") return { All: filtered } as Record<string, ArticleRow[]>;
-
-    const keyFn = groupBy === "topic" ? (a: ArticleRow) => a.topic : (a: ArticleRow) => a.leaning;
-    const out: Record<string, ArticleRow[]> = {};
-
-    for (const a of filtered) {
-      const k = keyFn(a);
-      out[k] ??= [];
-      out[k].push(a);
+  // Fetch articles on filter/page change
+  const loadArticles = useCallback(async () => {
+    const id = ++fetchIdRef.current;
+    setIsLoading(true);
+    setError("");
+    try {
+      const result = await fetchArticles({
+        search: debouncedSearch,
+        leaning: lean,
+        outlet,
+        dateFrom,
+        dateTo,
+        page,
+        limit: PAGE_SIZE,
+      });
+      if (id === fetchIdRef.current) setData(result);
+    } catch (e: any) {
+      if (id === fetchIdRef.current) setError(e.message || "Failed to load articles");
+    } finally {
+      if (id === fetchIdRef.current) setIsLoading(false);
     }
-    return out;
-  }, [filtered, groupBy]);
+  }, [debouncedSearch, lean, outlet, dateFrom, dateTo, page]);
 
-  const metrics = useMemo(() => {
-    const uniqueTopics = new Set(filtered.map((a) => a.topic)).size;
-    const avgTrust = filtered.length > 0
-      ? Math.round(filtered.reduce((sum, a) => sum + a.trustScore, 0) / filtered.length)
-      : 0;
-
-    return {
-      articlesTracked: filtered.length,
-      topicsCount: uniqueTopics,
-      avgTrustScore: avgTrust,
-    };
-  }, [filtered]);
+  useEffect(() => {
+    loadArticles();
+  }, [loadArticles]);
 
   return (
-    <div style={{ maxWidth: 1100, margin: "0 auto", padding: 20, fontFamily: "system-ui" }}>
+    <div style={{ maxWidth: 1200, margin: "0 auto", padding: 20, fontFamily: "system-ui" }}>
       <header style={{ marginBottom: 16 }}>
         <h1 style={{ margin: 0, fontSize: 22 }}>Sentinel Dashboard</h1>
         <p style={{ margin: "6px 0 0", color: "#666" }}>
-          Monitor coverage by topic and political leaning.
+          Explore {data.total.toLocaleString()} articles across news outlets.
         </p>
       </header>
 
-      {/* Controls */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1.2fr 0.8fr 0.8fr 0.8fr",
-          gap: 10,
-          marginBottom: 14,
-        }}
-      >
+      {/* Metrics */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 16 }}>
+        <MetricCard label="Total Articles" value={data.total.toLocaleString()} />
+        <MetricCard label="Outlets" value={outlets.length || "—"} />
+        <MetricCard label="Page" value={`${data.page} / ${data.pages || 1}`} />
+      </div>
+
+      {/* Filters */}
+      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 10, marginBottom: 14 }}>
         <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search title, outlet, topic…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search title or outlet…"
           style={inputStyle}
         />
-
-        <select value={topic} onChange={(e) => setTopic(e.target.value)} style={inputStyle}>
-          {topics.map((t) => (
-            <option key={t} value={t}>
-              {t}
-            </option>
-          ))}
-        </select>
-
         <select value={lean} onChange={(e) => setLean(e.target.value as any)} style={inputStyle}>
           {["All", "Left", "Center-Left", "Center", "Center-Right", "Right", "Unknown"].map((l) => (
-            <option key={l} value={l}>
-              {l}
-            </option>
+            <option key={l}>{l}</option>
           ))}
         </select>
-
-        <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} style={inputStyle}>
-          <option value="none">No grouping</option>
-          <option value="topic">Group by topic</option>
-          <option value="leaning">Group by leaning</option>
+        <select value={outlet} onChange={(e) => setOutlet(e.target.value)} style={inputStyle}>
+          <option value="All">All outlets</option>
+          {outlets.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
         </select>
+        <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={inputStyle} title="From date" />
+        <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={inputStyle} title="To date" />
       </div>
 
-      {/* Metrics */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
-          gap: 12,
-          marginBottom: 16,
-        }}
-      >
-        <MetricCard
-          label="Articles Tracked"
-          value={metrics.articlesTracked}
-        />
-        <MetricCard
-          label="Topics"
-          value={metrics.topicsCount}
-        />
-        <MetricCard
-          label="Avg Trust Score"
-          value={metrics.avgTrustScore}
-        />
-      </div>
+      {/* Status */}
+      {isLoading && <p style={{ fontSize: 12, color: "#999", marginBottom: 8 }}>Loading…</p>}
+      {error && <p style={{ fontSize: 12, color: "#c00", marginBottom: 8 }}>Error: {error}</p>}
 
-      {/* Table(s) */}
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        {Object.entries(grouped).map(([groupName, rows]) => (
-          <div key={groupName}>
-            {groupBy !== "none" && (
-              <div style={{ fontWeight: 800, marginBottom: 8 }}>
-                {groupName} <span style={{ color: "#666", fontWeight: 600 }}>({rows.length})</span>
-              </div>
+      {/* Table */}
+      <div style={{ border: "1px solid #eee", borderRadius: 12, overflow: "hidden", marginBottom: 14 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr style={{ background: "#fafafa", textAlign: "left" }}>
+              <Th>Title</Th>
+              <Th>Outlet</Th>
+              <Th style={{ minWidth: 120 }}>Leaning</Th>
+              <Th>Trust</Th>
+              <Th>Published</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.articles.map((a) => (
+              <tr key={a.id} style={{ borderTop: "1px solid #eee" }}>
+                <Td>
+                  <a href={a.url} target="_blank" rel="noreferrer" style={{ color: "#111", fontWeight: 700 }}>
+                    {a.title}
+                  </a>
+                </Td>
+                <Td>{a.outlet}</Td>
+                <Td style={{ minWidth: 120 }}>
+                  <LeanPill lean={a.leaning} />
+                </Td>
+                <Td>{a.trustScore}</Td>
+                <Td>{new Date(a.publishedAt).toLocaleDateString()}</Td>
+              </tr>
+            ))}
+            {!isLoading && data.articles.length === 0 && (
+              <tr>
+                <Td colSpan={5} style={{ color: "#666", padding: 16 }}>No results.</Td>
+              </tr>
             )}
-
-            <div style={{ border: "1px solid #eee", borderRadius: 12, overflow: "hidden" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ background: "#fafafa", textAlign: "left" }}>
-                    <Th>Title</Th>
-                    <Th>Topic</Th>
-                    <Th style={{ minWidth: 120 }}>Leaning</Th>
-                    <Th>Trust</Th>
-                    <Th>Outlet</Th>
-                    <Th>Published</Th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {rows.map((a) => (
-                    <tr key={a.id} style={{ borderTop: "1px solid #eee" }}>
-                      <Td>
-                        <a href={a.url} target="_blank" rel="noreferrer" style={{ color: "#111", fontWeight: 700 }}>
-                          {a.title}
-                        </a>
-                      </Td>
-                      <Td>{a.topic}</Td>
-                      <Td style={{ minWidth: 120 }}>
-                        <LeanPill lean={a.leaning} />
-                      </Td>
-                      <Td>{a.trustScore}</Td>
-                      <Td>{a.outlet}</Td>
-                      <Td>{new Date(a.publishedAt).toLocaleDateString()}</Td>
-                    </tr>
-                  ))}
-
-                  {rows.length === 0 && (
-                    <tr>
-                      <Td colSpan={6} style={{ color: "#666", padding: 16 }}>
-                        No results.
-                      </Td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ))}
+          </tbody>
+        </table>
       </div>
+
+      {/* Pagination */}
+      {data.pages > 1 && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "center" }}>
+          <PageBtn disabled={page <= 1} onClick={() => setPage(1)}>«</PageBtn>
+          <PageBtn disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>‹ Prev</PageBtn>
+          <span style={{ fontSize: 13, padding: "0 8px" }}>
+            Page {data.page} of {data.pages}
+          </span>
+          <PageBtn disabled={page >= data.pages} onClick={() => setPage((p) => p + 1)}>Next ›</PageBtn>
+          <PageBtn disabled={page >= data.pages} onClick={() => setPage(data.pages)}>»</PageBtn>
+        </div>
+      )}
     </div>
   );
 }
 
+// ── Small components ─────────────────────────────────────────
+
 function MetricCard({ label, value }: { label: string; value: number | string }) {
   return (
-    <div
-      style={{
-        border: "1px solid #eee",
-        borderRadius: 12,
-        padding: 16,
-        background: "#fafafa",
-      }}
-    >
-      <div style={{ fontSize: 12, color: "#666", fontWeight: 700, marginBottom: 8 }}>
-        {label}
-      </div>
-      <div style={{ fontSize: 28, fontWeight: 900, color: "#111" }}>
-        {value}
-      </div>
+    <div style={{ border: "1px solid #eee", borderRadius: 12, padding: 16, background: "#fafafa" }}>
+      <div style={{ fontSize: 12, color: "#666", fontWeight: 700, marginBottom: 8 }}>{label}</div>
+      <div style={{ fontSize: 28, fontWeight: 900, color: "#111" }}>{value}</div>
     </div>
   );
 }
@@ -371,9 +240,25 @@ function Td(props: React.TdHTMLAttributes<HTMLTableCellElement>) {
 function LeanPill({ lean }: { lean: Lean }) {
   const style = pillStyle(lean);
   return (
-    <span style={{ ...style, padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 800 }}>
-      {lean}
-    </span>
+    <span style={{ ...style, padding: "5px 10px", borderRadius: 999, fontSize: 12, fontWeight: 800 }}>{lean}</span>
+  );
+}
+
+function PageBtn(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      {...props}
+      style={{
+        padding: "6px 14px",
+        border: "1px solid #ddd",
+        borderRadius: 8,
+        background: props.disabled ? "#f5f5f5" : "#fff",
+        cursor: props.disabled ? "default" : "pointer",
+        fontSize: 13,
+        color: props.disabled ? "#bbb" : "#333",
+        ...(props.style ?? {}),
+      }}
+    />
   );
 }
 

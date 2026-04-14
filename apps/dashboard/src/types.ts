@@ -5,8 +5,14 @@ export type ArticleRow = {
   title: string;
   outlet: string;
   url: string;
-  topic: string;          // e.g. "Climate", "Elections"
-  leaning: Lean;          // derived from your extension output
+  leaning: Lean;
   trustScore: number;     // 0-100
   publishedAt: string;    // ISO
+};
+
+export type ArticlesResponse = {
+  articles: ArticleRow[];
+  total: number;
+  page: number;
+  pages: number;
 };
