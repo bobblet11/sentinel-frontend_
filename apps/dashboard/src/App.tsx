@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import type { ArticlesResponse, Lean } from "./types";
 
 const API_BASE = "https://sentinel-api.sentinel-fyp.com";
@@ -75,6 +75,7 @@ export default function App() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [page, setPage] = useState(1);
+  const [groupBy, setGroupBy] = useState<"none" | "outlet">("outlet");
 
   // Data
   const [data, setData] = useState<ArticlesResponse>({ articles: [], total: 0, page: 1, pages: 0 });
@@ -122,6 +123,30 @@ export default function App() {
     loadArticles();
   }, [loadArticles]);
 
+  const groupedArticles = useMemo<Array<[string, typeof data.articles]>>(() => {
+    if (groupBy === "none") return [["All articles", data.articles]];
+
+    const buckets = new Map<string, typeof data.articles>();
+    for (const article of data.articles) {
+      const key = article.outlet?.trim() || "Unknown";
+      const existing = buckets.get(key) ?? [];
+      existing.push(article);
+      buckets.set(key, existing);
+    }
+
+    const sorted = Array.from(buckets.entries()).sort(
+      (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])
+    );
+
+    if (sorted.length <= 5) return sorted;
+
+    const top = sorted.slice(0, 5);
+    const otherArticles = sorted.slice(5).flatMap(([, articles]) => articles);
+    return otherArticles.length ? [...top, ["Other outlets", otherArticles]] : top;
+  }, [data.articles, groupBy]);
+
+  const topOutlet = groupBy === "outlet" ? groupedArticles[0]?.[0] ?? "—" : "—";
+
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: 20, fontFamily: "system-ui" }}>
       <header style={{ marginBottom: 16 }}>
@@ -132,14 +157,15 @@ export default function App() {
       </header>
 
       {/* Metrics */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
         <MetricCard label="Total Articles" value={data.total.toLocaleString()} />
         <MetricCard label="Outlets" value={outlets.length || "—"} />
+        <MetricCard label="Top Outlet" value={topOutlet} />
         <MetricCard label="Page" value={`${data.page} / ${data.pages || 1}`} />
       </div>
 
       {/* Filters */}
-      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", gap: 10, marginBottom: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr 1fr", gap: 10, marginBottom: 14 }}>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -159,48 +185,44 @@ export default function App() {
         </select>
         <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={inputStyle} title="From date" />
         <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={inputStyle} title="To date" />
+        <select value={groupBy} onChange={(e) => setGroupBy(e.target.value as "none" | "outlet")} style={inputStyle}>
+          <option value="outlet">Group by top outlets</option>
+          <option value="none">No grouping</option>
+        </select>
       </div>
 
       {/* Status */}
       {isLoading && <p style={{ fontSize: 12, color: "#999", marginBottom: 8 }}>Loading…</p>}
       {error && <p style={{ fontSize: 12, color: "#c00", marginBottom: 8 }}>Error: {error}</p>}
 
-      {/* Table */}
-      <div style={{ border: "1px solid #eee", borderRadius: 12, overflow: "hidden", marginBottom: 14 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr style={{ background: "#fafafa", textAlign: "left" }}>
-              <Th>Title</Th>
-              <Th>Outlet</Th>
-              <Th style={{ minWidth: 120 }}>Leaning</Th>
-              <Th>Trust</Th>
-              <Th>Published</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.articles.map((a) => (
-              <tr key={a.id} style={{ borderTop: "1px solid #eee" }}>
-                <Td>
-                  <a href={a.url} target="_blank" rel="noreferrer" style={{ color: "#111", fontWeight: 700 }}>
-                    {a.title}
-                  </a>
-                </Td>
-                <Td>{a.outlet}</Td>
-                <Td style={{ minWidth: 120 }}>
-                  <LeanPill lean={a.leaning} />
-                </Td>
-                <Td>{a.trustScore}</Td>
-                <Td>{new Date(a.publishedAt).toLocaleDateString()}</Td>
-              </tr>
-            ))}
-            {!isLoading && data.articles.length === 0 && (
-              <tr>
-                <Td colSpan={5} style={{ color: "#666", padding: 16 }}>No results.</Td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      {/* Results */}
+      {groupBy === "outlet" && groupedArticles.length > 0 && (
+        <p style={{ fontSize: 12, color: "#666", marginBottom: 8 }}>
+          Grouped by the top news outlets on this page.
+        </p>
+      )}
+
+      {groupedArticles.length === 0 ? (
+        !isLoading && (
+          <div style={{ border: "1px solid #eee", borderRadius: 12, padding: 16, color: "#666", marginBottom: 14 }}>
+            No results.
+          </div>
+        )
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 14 }}>
+          {groupedArticles.map(([groupName, articles]) => (
+            <div key={groupName}>
+              {groupBy === "outlet" && (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 8px" }}>
+                  <h2 style={{ margin: 0, fontSize: 15 }}>{groupName}</h2>
+                  <span style={{ fontSize: 12, color: "#666" }}>({articles.length})</span>
+                </div>
+              )}
+              <ArticleTable articles={articles} />
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Pagination */}
       {data.pages > 1 && (
@@ -225,6 +247,46 @@ function MetricCard({ label, value }: { label: string; value: number | string })
     <div style={{ border: "1px solid #eee", borderRadius: 12, padding: 16, background: "#fafafa" }}>
       <div style={{ fontSize: 12, color: "#666", fontWeight: 700, marginBottom: 8 }}>{label}</div>
       <div style={{ fontSize: 28, fontWeight: 900, color: "#111" }}>{value}</div>
+    </div>
+  );
+}
+
+function ArticleTable({ articles }: { articles: ArticlesResponse["articles"] }) {
+  return (
+    <div style={{ border: "1px solid #eee", borderRadius: 12, overflow: "hidden" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr style={{ background: "#fafafa", textAlign: "left" }}>
+            <Th>Title</Th>
+            <Th>Outlet</Th>
+            <Th style={{ minWidth: 120 }}>Leaning</Th>
+            <Th>Trust</Th>
+            <Th>Published</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {articles.map((a) => (
+            <tr key={a.id} style={{ borderTop: "1px solid #eee" }}>
+              <Td>
+                <a href={a.url} target="_blank" rel="noreferrer" style={{ color: "#111", fontWeight: 700 }}>
+                  {a.title}
+                </a>
+              </Td>
+              <Td>{a.outlet}</Td>
+              <Td style={{ minWidth: 120 }}>
+                <LeanPill lean={a.leaning} />
+              </Td>
+              <Td>{a.trustScore}</Td>
+              <Td>{new Date(a.publishedAt).toLocaleDateString()}</Td>
+            </tr>
+          ))}
+          {articles.length === 0 && (
+            <tr>
+              <Td colSpan={5} style={{ color: "#666", padding: 16 }}>No results.</Td>
+            </tr>
+          )}
+        </tbody>
+      </table>
     </div>
   );
 }
