@@ -42,6 +42,7 @@ type EvidenceItem = {
   source?: string;
   url?: string;
   excerpt?: string;
+  stance?: "supporting" | "disputing";
 };
 
 type KeyClaim = {
@@ -552,25 +553,43 @@ function KeyClaimsSection({ claims }: { claims: KeyClaim[] }) {
                   <div style={{ fontSize: 12, color: "#666" }}>No evidence provided.</div>
                 ) : (
                   <ul style={{ margin: 0, paddingLeft: 18 }}>
-                    {c.evidence.map((e, i) => (
-                      <li key={i} style={{ marginBottom: 10 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700 }}>
-                          {e.source ?? "Unknown source"}
-                        </div>
-
-                        {e.url && (
-                          <div style={{ fontSize: 12, wordBreak: "break-all", color: "#333" }}>
-                            {e.url}
+                    {c.evidence.map((e, i) => {
+                      const stance = e.stance ?? "supporting";
+                      const stanceIsSupporting = stance === "supporting";
+                      return (
+                        <li key={i} style={{ marginBottom: 10 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <div style={{ fontSize: 12, fontWeight: 700 }}>
+                              {e.source ?? "Unknown source"}
+                            </div>
+                            <span
+                              style={{
+                                background: stanceIsSupporting ? S.colors.verdictTrue.bg : S.colors.verdictFalse.bg,
+                                color: stanceIsSupporting ? S.colors.verdictTrue.fg : S.colors.verdictFalse.fg,
+                                padding: "2px 8px",
+                                borderRadius: 999,
+                                fontSize: 11,
+                                fontWeight: 700,
+                              }}
+                            >
+                              {stanceIsSupporting ? "Supporting" : "Disputing"}
+                            </span>
                           </div>
-                        )}
 
-                        {e.excerpt && (
-                          <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>
-                            {e.excerpt}
-                          </div>
-                        )}
-                      </li>
-                    ))}
+                          {e.url && (
+                            <div style={{ fontSize: 12, wordBreak: "break-all", color: "#333" }}>
+                              {e.url}
+                            </div>
+                          )}
+
+                          {e.excerpt && (
+                            <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>
+                              {e.excerpt}
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>
@@ -598,15 +617,15 @@ function verdictStyle(verdict?: string): { label: string; bg: string; fg: string
 
   switch (key) {
     case "true":
-      return { label: "True", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
+      return { label: "Likely True", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
     case "mostly-true":
-      return { label: "Mostly True", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
+      return { label: "Likely True", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
     case "mixed":
       return { label: "Mixed", bg: S.colors.verdictMixed.bg, fg: S.colors.verdictMixed.fg, icon: "!" };
     case "misleading":
       return { label: "Misleading", bg: S.colors.verdictMisleading.bg, fg: S.colors.verdictMisleading.fg, icon: "!" };
     case "false":
-      return { label: "False", bg: S.colors.verdictFalse.bg, fg: S.colors.verdictFalse.fg, icon: "✕" };
+      return { label: "Likely False", bg: S.colors.verdictFalse.bg, fg: S.colors.verdictFalse.fg, icon: "✕" };
     case "unverified":
       return { label: "Unverified", bg: S.colors.verdictUnverified.bg, fg: S.colors.verdictUnverified.fg, icon: "?" };
     default:
