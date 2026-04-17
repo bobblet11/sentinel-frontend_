@@ -617,15 +617,15 @@ function verdictStyle(verdict?: string): { label: string; bg: string; fg: string
 
   switch (key) {
     case "true":
-      return { label: "Likely True", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
+      return { label: "Supported", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
     case "mostly-true":
-      return { label: "Likely True", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
+      return { label: "Supported", bg: S.colors.verdictTrue.bg, fg: S.colors.verdictTrue.fg, icon: "✓" };
     case "mixed":
       return { label: "Mixed", bg: S.colors.verdictMixed.bg, fg: S.colors.verdictMixed.fg, icon: "!" };
     case "misleading":
       return { label: "Misleading", bg: S.colors.verdictMisleading.bg, fg: S.colors.verdictMisleading.fg, icon: "!" };
     case "false":
-      return { label: "Likely False", bg: S.colors.verdictFalse.bg, fg: S.colors.verdictFalse.fg, icon: "✕" };
+      return { label: "Disputed", bg: S.colors.verdictFalse.bg, fg: S.colors.verdictFalse.fg, icon: "✕" };
     case "unverified":
       return { label: "Unverified", bg: S.colors.verdictUnverified.bg, fg: S.colors.verdictUnverified.fg, icon: "?" };
     default:
