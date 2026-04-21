@@ -10,6 +10,7 @@ type AnalysisResponse = {
     source?: string;
     url?: string;
     author?: string;
+    published_date?: string;
   };
   trustScore?: number;
   keyClaims?: KeyClaim[];
@@ -59,6 +60,7 @@ export function Popup() {
   const [error, setError] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [extractedTitle, setExtractedTitle] = useState<string | null>(null);
+  const [extractedPublishedDate, setExtractedPublishedDate] = useState<string | null>(null);
 
 
   
@@ -167,6 +169,7 @@ export function Popup() {
       setAnalysis(res.data ?? null);
       setUrl(tab.url ?? null); // Update URL to match the analyzed page
       setExtractedTitle(res.extractedTitle ?? null); // Store extracted title from page
+      setExtractedPublishedDate(res.extractedPublishedDate ?? null);
       setPage("analysis");
     } catch (e: any) {
       console.error(e);
@@ -215,7 +218,14 @@ export function Popup() {
       </nav>
 
       <main style={S.containers.main}>
-        {page === "analysis" && <AnalysisPage url={url} analysis={analysis} extractedTitle={extractedTitle} />}
+        {page === "analysis" && (
+          <AnalysisPage
+            url={url}
+            analysis={analysis}
+            extractedTitle={extractedTitle}
+            extractedPublishedDate={extractedPublishedDate}
+          />
+        )}
         {page === "related" && <RelatedPage url={url} analysis={analysis} />}
         {page === "settings" && <SettingsPage />}
       </main>
@@ -251,10 +261,21 @@ function SectionCard(props: { title: string; children: React.ReactNode }) {
 }
 
 
-function AnalysisPage({ url, analysis, extractedTitle }: { url: string | null; analysis: AnalysisResponse | null; extractedTitle: string | null }) {
+function AnalysisPage({
+  url,
+  analysis,
+  extractedTitle,
+  extractedPublishedDate,
+}: {
+  url: string | null;
+  analysis: AnalysisResponse | null;
+  extractedTitle: string | null;
+  extractedPublishedDate: string | null;
+}) {
   const trustScore = analysis?.trustScore ?? 0;
   const articleTitle = extractedTitle || "Untitled article";
   const articleUrl = url ?? "No URL detected";
+  const publishedDate = analysis?.article?.published_date ?? extractedPublishedDate;
   
   return (
     <div style={S.containers.page}>
@@ -274,6 +295,11 @@ function AnalysisPage({ url, analysis, extractedTitle }: { url: string | null; a
         {analysis?.article?.author && (
           <div style={{ ...S.text.muted, marginTop: 4 }}>
             By {analysis.article.author}
+          </div>
+        )}
+        {publishedDate && (
+          <div style={{ ...S.text.muted, marginTop: 4 }}>
+            Published {new Date(publishedDate).toLocaleString()}
           </div>
         )}
         <div style={{ ...S.text.muted, marginTop: 6 }}>{articleUrl}</div>

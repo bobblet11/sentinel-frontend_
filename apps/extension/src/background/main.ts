@@ -9,7 +9,16 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     (async () => {
       try {
         // Transform payload to match backend expected format
-        const { article_url, article_title, article_html, article_text, news_outlet, article_summary } = msg.payload;
+        const {
+          article_url,
+          article_title,
+          article_html,
+          article_text,
+          news_outlet,
+          article_summary,
+          author,
+          published_date,
+        } = msg.payload;
         const backendPayload: any = {
           article_url,
         };
@@ -20,6 +29,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         if (article_title) backendPayload.article_title = article_title;
         if (article_summary) backendPayload.article_summary = article_summary;
         if (news_outlet) backendPayload.news_outlet = news_outlet;
+        if (author) backendPayload.author = author;
+        if (published_date) backendPayload.published_date = published_date;
 
         console.log("📤 Sending request to backend API:", backendPayload);
 
@@ -54,7 +65,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         console.log("✅ Job submitted successfully with UUID:", jobUid);
         
         // Send response immediately with job UUID
-        sendResponse({ ok: true, data: jobResponse, jobUid, extractedTitle: article_title, extractedUrl: article_url });
+        sendResponse({
+          ok: true,
+          data: jobResponse,
+          jobUid,
+          extractedTitle: article_title,
+          extractedUrl: article_url,
+          extractedAuthor: author,
+          extractedPublishedDate: published_date,
+        });
         
         // Step 2: Poll for job completion in the background (after response is sent)
         const pollForCompletion = async () => {
